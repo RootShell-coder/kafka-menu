@@ -1,0 +1,29 @@
+.ksql-topic-link {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.ksql-topic-link:hover,
+.ksql-topic-link:focus-visible {
+  color: var(--text-strong);
+}
+
+.ksql-endpoint-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ksql-endpoint-selector select {
+  min-width: 190px;
+  min-height: 34px;
+}

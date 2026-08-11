@@ -1,0 +1,10 @@
+apiVersion: v2
+name: kafkamenu
+description: Production-only Helm chart for the Kafka Menu application
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/RootShell-coder/kafka-menu
+sources:
+  - https://github.com/RootShell-coder/kafka-menu

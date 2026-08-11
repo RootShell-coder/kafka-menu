@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kafka Menu</title>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="app-shell" id="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">K</div>
+        <div class="brand-copy">
+          <div class="brand-title">Kafka Menu</div>
+          <div class="brand-subtitle">Operations console</div>
+        </div>
+        <button type="button" class="icon-button sidebar-close" id="sidebar-close" aria-label="Close navigation">
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      <nav id="navigation" class="navigation"></nav>
+      <div class="sidebar-footer">Kafka administration</div>
+    </aside>
+
+    <main class="workspace" id="main-content" tabindex="-1">
+      <header class="screen-header">
+        <button type="button" class="icon-button menu-toggle" id="menu-toggle" aria-label="Open navigation">
+          <span aria-hidden="true">☰</span>
+        </button>
+        <div class="screen-heading">
+          <h1 id="screen-title">Overview</h1>
+          <p id="screen-description">Cluster status, metadata and operational entry points.</p>
+        </div>
+        <div class="identity">
+          <span class="identity-name" id="identity-name">operator</span>
+          <span class="identity-source" id="identity-source">Authentication</span>
+          <div class="identity-actions">
+            <button type="button" class="identity-button" id="root-login-button" hidden>Root login</button>
+            <button type="button" class="identity-button" id="root-rotate-button" hidden>Change password</button>
+            <button type="button" class="identity-button" id="root-logout-button" hidden>Logout</button>
+            <button type="button" class="identity-button" id="oidc-login-button" hidden>Keycloak login</button>
+            <button type="button" class="identity-button" id="oidc-logout-button" hidden>Logout</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="context-line" id="context-line" aria-label="Active cluster context">
+        <div class="cluster-context">
+          <span class="context-label">Active cluster</span>
+          <strong id="context-cluster">Loading</strong>
+          <span class="context-bootstrap" id="context-bootstrap"></span>
+        </div>
+        <div class="context-statuses">
+          <span class="status-badge neutral" id="context-connection">Connection unknown</span>
+          <span class="status-badge" id="context-readonly">Policy unknown</span>
+          <span class="status-badge" id="context-write">Write unknown</span>
+        </div>
+      </section>
+
+      <section class="action-bar" aria-label="Actions">
+        <div id="screen-actions" class="screen-actions"></div>
+        <span class="action-spacer"></span>
+        <button type="button" class="icon-button action-refresh" id="refresh-button" aria-label="Refresh current screen" title="Refresh current screen">
+          <span aria-hidden="true">↻</span>
+        </button>
+        <button type="button" class="action-button details-toggle" id="details-toggle" aria-controls="details-pane">Details</button>
+      </section>
+
+      <section class="content-grid">
+        <section class="main-panel" aria-label="Main data">
+          <div class="metrics" id="metrics"></div>
+          <div class="table-toolbar">
+            <select id="resource-select" class="resource-select" hidden></select>
+            <label id="message-key-mode-control" class="message-mode-control" hidden>Key
+              <select id="message-key-mode" class="resource-select" aria-label="Key display mode">
+                <option value="auto">Auto</option><option value="json-tree">JSON tree</option>
+                <option value="pretty-json">Pretty JSON</option><option value="raw">Raw UTF-8</option>
+                <option value="hex">Hex</option><option value="base64">Base64</option>
+              </select>
+            </label>
+            <label id="message-value-mode-control" class="message-mode-control" hidden>Value
+              <select id="message-value-mode" class="resource-select" aria-label="Value display mode">
+                <option value="auto">Auto</option><option value="json-tree">JSON tree</option>
+                <option value="pretty-json">Pretty JSON</option><option value="raw">Raw UTF-8</option>
+                <option value="hex">Hex</option><option value="base64">Base64</option>
+              </select>
+            </label>
+            <div id="message-read-controls" class="message-read-controls" hidden>
+              <label>Partition <input id="message-read-partition" type="number" min="0" value="0"></label>
+              <label>Start <select id="message-read-start"><option value="oldest">Oldest</option><option value="latest">Newest</option><option value="offset">Offset</option><option value="timestamp">Timestamp</option></select></label>
+              <label id="message-read-offset-control">Offset <input id="message-read-offset" type="number" min="0" value="0"></label>
+              <label id="message-read-timestamp-control" hidden>Timestamp <input id="message-read-timestamp" type="datetime-local"></label>
+              <label>Read limit <select id="message-read-limit" aria-label="Maximum messages to read"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="500">500</option></select></label>
+              <label>Data limit <select id="message-read-max-bytes" aria-label="Maximum message data to read"><option value="1048576">1 MiB</option><option value="5242880">5 MiB</option><option value="10485760">10 MiB</option></select></label>
+              <button type="button" id="message-read-load">Load</button>
+              <button type="button" id="message-read-cancel" disabled>Cancel</button>
+              <button type="button" id="message-live-tail">Live tail</button>
+              <button type="button" id="message-unmask" class="danger" hidden>Show unmasked</button>
+            </div>
+            <input id="topic-filter" type="search" placeholder="Filter topics" aria-label="Filter current screen">
+            <button type="button" id="table-view-button" aria-haspopup="dialog">Views</button>
+            <span id="topic-count" class="muted">0 rows</span>
+            <div class="table-pagination" aria-label="Table pagination">
+              <label for="table-page-size">Page size</label>
+              <select id="table-page-size" aria-label="Rows displayed per page">
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+              <button type="button" class="icon-button" id="table-previous" aria-label="Previous page" title="Previous page">&#8249;</button>
+              <span id="table-page-status" class="muted" aria-live="polite">Page 1 of 1</span>
+              <button type="button" class="icon-button" id="table-next" aria-label="Next page" title="Next page">&#8250;</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table role="grid" aria-label="Current screen data">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Partitions</th>
+                  <th>Replication</th>
+                  <th>Internal</th>
+                  <th>Cleanup</th>
+                  <th>Retention</th>
+                </tr>
+              </thead>
+              <tbody id="topics-body">
+                <tr><td colspan="6" class="empty-cell">Loading</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="details-pane" id="details-pane" aria-label="Details">
+          <div class="details-toolbar">
+            <div class="details-header">
+              <div>
+                <span class="details-eyebrow">Selection</span>
+                <h2 id="details-title">Details</h2>
+              </div>
+              <button type="button" class="icon-button details-close" id="details-close" aria-label="Close details">
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+            <div id="details-actions" class="details-actions"></div>
+          </div>
+          <dl id="details-list"></dl>
+        </aside>
+      </section>
+
+      <footer class="status-bar" role="status" aria-live="polite">
+        <span id="status-text">Ready</span>
+        <span id="server-time"></span>
+      </footer>
+    </main>
+    <button type="button" class="shell-backdrop" id="shell-backdrop" aria-label="Close open panel"></button>
+  </div>
+  <dialog class="root-login-dialog" id="root-login-dialog">
+    <form method="dialog" id="root-login-form" class="root-login-form">
+      <h2>Root login</h2>
+      <label>Password<input id="root-password" type="password" autocomplete="current-password" placeholder="Password"></label>
+      <div id="root-login-error" class="form-error" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button type="button" class="action-button" id="root-login-cancel">Cancel</button>
+        <button type="submit" class="action-button">Login</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="root-login-dialog" id="root-rotate-dialog">
+    <form method="dialog" id="root-rotate-form" class="root-login-form">
+      <h2>Change root password</h2>
+      <label>Current password<input id="root-current-password" type="password" autocomplete="current-password" placeholder="Current password"></label>
+      <label>New password<input id="root-new-password" type="password" minlength="12" autocomplete="new-password" placeholder="12+ characters"></label>
+      <label>Confirm new password<input id="root-confirm-password" type="password" minlength="12" autocomplete="new-password" placeholder="Repeat new password"></label>
+      <p class="field-help">All root sessions, including this one, will be signed out.</p>
+      <div id="root-rotate-error" class="form-error" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button type="button" class="action-button" id="root-rotate-cancel">Cancel</button>
+        <button type="submit" class="action-button danger">Change password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="group-editor-dialog" id="role-editor-dialog">
+    <form method="dialog" id="role-editor-form" class="group-editor-form">
+      <h2 id="role-editor-title">Custom role</h2>
+      <label><span>Role ID</span><input id="role-editor-id" type="text" autocomplete="off"></label>
+      <label><span>Name</span><input id="role-editor-name" type="text" autocomplete="off"></label>
+      <label><span>Description</span><input id="role-editor-description" type="text" autocomplete="off"></label>
+      <p class="field-help">Select resource/action pairs. Groups apply regex scopes when binding this role.</p>
+      <div class="capability-picker" id="role-editor-permissions"></div>
+      <div id="role-editor-error" class="form-error" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button type="button" class="action-button" id="role-editor-cancel">Cancel</button>
+        <button type="submit" class="action-button primary">Save role</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="group-editor-dialog" id="group-editor-dialog">
+    <form method="dialog" id="group-editor-form" class="group-editor-form">
+      <h2 id="group-editor-title">Custom group</h2>
+      <label>
+        <span>ID</span>
+        <input id="group-editor-id" type="text" autocomplete="off">
+      </label>
+      <label>
+        <span>Name</span>
+        <input id="group-editor-name" type="text" autocomplete="off">
+      </label>
+      <label>
+        <span>Description</span>
+        <input id="group-editor-description" type="text" autocomplete="off">
+      </label>
+      <h3>Role bindings</h3>
+      <p class="field-help">Assign reusable roles and optionally limit them with regular expressions for clusters and resources.</p>
+      <div class="capability-picker" id="group-editor-roles"></div>
+      <div id="group-editor-error" class="form-error" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button type="button" class="action-button" id="group-editor-cancel">Cancel</button>
+        <button type="submit" class="action-button">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="certificate-editor-dialog" id="certificate-editor-dialog">
+    <form method="dialog" id="certificate-editor-form" class="certificate-editor-form">
+      <h2 id="certificate-editor-title">Certificate material</h2>
+      <div class="editor-grid">
+        <label><span>Logical ID</span><input id="certificate-editor-id" type="text" pattern="[a-z0-9][a-z0-9._-]{0,127}" required></label>
+        <label><span>Type</span><select id="certificate-editor-kind"><option value="ca">CA</option><option value="client-cert">Client certificate</option><option value="client-key">Client private key</option></select></label>
+        <label class="wide-field"><span>PEM file</span><input id="certificate-editor-file" type="file" accept=".pem,.crt,.cer,.key,application/x-pem-file" required></label>
+      </div>
+      <div id="certificate-editor-error" class="form-error" aria-live="polite"></div>
+      <div class="dialog-actions"><button type="button" class="action-button" id="certificate-editor-cancel">Cancel</button><button type="submit" class="action-button primary">Save</button></div>
+    </form>
+  </dialog>
+  <dialog class="certificate-editor-dialog" id="kerberos-material-dialog">
+    <form method="dialog" id="kerberos-material-form" class="certificate-editor-form editor-form">
+      <h2 id="kerberos-material-title">Kerberos material</h2>
+      <div class="editor-grid">
+        <label><span>Logical ID</span><input id="kerberos-material-id" type="text" pattern="[a-z0-9][a-z0-9._-]{0,127}" required></label>
+        <label><span>Type</span><select id="kerberos-material-kind"><option value="config">Kerberos config</option><option value="keytab">Keytab</option><option value="ccache">Credential cache</option></select></label>
+        <label class="wide-field"><span>Material file</span><input id="kerberos-material-file" type="file" accept=".conf,.keytab,.ccache,application/octet-stream,text/plain" required></label>
+      </div>
+      <div class="field-hint">Write only. File content and server path cannot be viewed or downloaded after saving.</div>
+      <div id="kerberos-material-error" class="form-error" aria-live="polite"></div>
+      <div class="dialog-actions"><button type="button" class="action-button" id="kerberos-material-cancel">Cancel</button><button type="submit" class="action-button primary">Save</button></div>
+    </form>
+  </dialog>
+  <dialog class="cluster-editor-dialog" id="cluster-editor-dialog">
+    <form method="dialog" id="cluster-editor-form" class="cluster-editor-form">
+      <h2 id="cluster-editor-title">Cluster</h2>
+      <div class="editor-grid">
+        <label><span>ID</span><input id="cluster-editor-id" type="text" autocomplete="off" required></label>
+        <label><span>Name</span><input id="cluster-editor-name" type="text" autocomplete="off" required></label>
+        <label class="wide-field">
+          <span>Bootstrap servers</span>
+          <textarea id="cluster-editor-bootstrap" rows="3" placeholder="kafka-1:9092&#10;kafka-2:9092" aria-describedby="cluster-editor-bootstrap-hint" required></textarea>
+          <small id="cluster-editor-bootstrap-hint" class="field-hint">One host:port per line or a comma-separated list.</small>
+        </label>
+        <label>
+          <span>SASL mechanism</span>
+          <select id="cluster-editor-sasl" aria-describedby="cluster-editor-sasl-hint">
+            <option value="">None</option>
+            <option value="PLAIN">PLAIN</option>
+            <option value="SCRAM-SHA-256">SCRAM-SHA-256</option>
+            <option value="SCRAM-SHA-512">SCRAM-SHA-512</option>
+            <option value="OAUTHBEARER">OAUTHBEARER</option>
+            <option value="GSSAPI">GSSAPI / Kerberos</option>
+          </select>
+          <small id="cluster-editor-sasl-hint" class="field-hint">Choose None when broker authentication is disabled.</small>
+        </label>
+        <label>
+          <span>Kafka version</span>
+          <select id="cluster-editor-kafka-version" required aria-describedby="cluster-editor-kafka-version-hint"></select>
+          <small id="cluster-editor-kafka-version-hint" class="field-hint">Required protocol compatibility version for this cluster.</small>
+        </label>
+        <fieldset class="wide-field">
+          <legend>Connection policy</legend>
+          <div class="editor-grid">
+            <label><span>Client ID</span><input id="cluster-editor-client-id" placeholder="kafkamenu" autocomplete="off"></label>
+            <label><span>Rack ID</span><input id="cluster-editor-rack-id" autocomplete="off"></label>
+            <label><span>Metadata refresh (ms)</span><input id="cluster-editor-metadata-refresh" type="number" min="0" max="86400000" placeholder="600000"></label>
+            <label><span>Metadata retries</span><input id="cluster-editor-metadata-retries" type="number" min="0" max="20" placeholder="3"></label>
+            <label><span>Metadata backoff (ms)</span><input id="cluster-editor-metadata-backoff" type="number" min="0" max="60000" placeholder="250"></label>
+            <label><span>Dial timeout (ms)</span><input id="cluster-editor-dial-timeout" type="number" min="0" max="120000" placeholder="Request timeout"></label>
+            <label><span>Read timeout (ms)</span><input id="cluster-editor-read-timeout" type="number" min="0" max="120000" placeholder="Request timeout"></label>
+            <label><span>Write timeout (ms)</span><input id="cluster-editor-write-timeout" type="number" min="0" max="120000" placeholder="Request timeout"></label>
+          </div>
+        </fieldset>
+        <fieldset class="wide-field">
+          <legend>Produce policy</legend>
+          <small class="field-hint">Server-owned limits apply to every browser and API produce request.</small>
+          <div class="editor-grid">
+            <label><span>Required acknowledgements</span><select id="cluster-editor-produce-acks"><option value="">All (default)</option><option value="all">All</option><option value="local">Leader only</option></select></label>
+            <label><span>Idempotence</span><select id="cluster-editor-produce-idempotence"><option value="">Enabled (default)</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
+            <label><span>Retries</span><input id="cluster-editor-produce-retries" type="number" min="0" max="20" placeholder="3"></label>
+            <label><span>Retry backoff (ms)</span><input id="cluster-editor-produce-backoff" type="number" min="0" max="60000" placeholder="100"></label>
+            <label><span>Compression</span><select id="cluster-editor-produce-compression"><option value="">None (default)</option><option value="none">None</option><option value="gzip">GZIP</option><option value="snappy">Snappy</option><option value="lz4">LZ4</option><option value="zstd">Zstandard</option></select></label>
+            <label><span>Automatic partitioning</span><select id="cluster-editor-produce-partitioner"><option value="">Hash (default)</option><option value="hash">Hash key</option><option value="random">Random</option><option value="manual">Explicit partition required</option></select></label>
+            <label><span>Maximum record bytes</span><input id="cluster-editor-produce-record-bytes" type="number" min="0" max="10485760" placeholder="1000000"></label>
+            <label><span>Maximum request bytes</span><input id="cluster-editor-produce-request-bytes" type="number" min="0" max="104857600" placeholder="10485760"></label>
+          </div>
+        </fieldset>
+        <fieldset class="wide-field" id="cluster-editor-sasl-credentials" hidden>
+          <legend>Write-only SASL credentials</legend>
+          <small class="field-hint">Saved values are never displayed. On edit, leave every field empty to keep the current credentials.</small>
+          <div class="editor-grid" id="cluster-editor-user-credentials">
+            <label><span>Username</span><input id="cluster-editor-username" autocomplete="username"></label>
+            <label><span>Password</span><input id="cluster-editor-password" type="password" autocomplete="new-password"></label>
+            <label><span>Auth identity</span><input id="cluster-editor-auth-identity" autocomplete="off"></label>
+            <label><span>SCRAM authorization ID</span><input id="cluster-editor-scram-authz-id" autocomplete="off"></label>
+          </div>
+          <div class="editor-grid" id="cluster-editor-oauth-credentials" hidden>
+            <label class="wide-field"><span>Token endpoint</span><input id="cluster-editor-oauth-token-url" type="url" placeholder="https://identity.example/token" autocomplete="off"></label>
+            <label><span>Client ID</span><input id="cluster-editor-oauth-client-id" autocomplete="off"></label>
+            <label><span>Client secret</span><input id="cluster-editor-oauth-client-secret" type="password" autocomplete="new-password"></label>
+            <label class="wide-field"><span>OAuth scopes</span><input id="cluster-editor-oauth-scopes" placeholder="scope-a, scope-b" autocomplete="off"></label>
+            <label class="wide-field"><span>OAuth extensions JSON</span><textarea id="cluster-editor-oauth-extensions" rows="2" placeholder='{"logical_cluster":"example"}'></textarea></label>
+          </div>
+          <div id="cluster-editor-kerberos-credentials" hidden>
+            <div class="editor-grid">
+              <label><span>Service</span><input id="cluster-editor-kerberos-service" value="kafka" autocomplete="off"></label>
+              <label><span>Realm</span><input id="cluster-editor-kerberos-realm" placeholder="EXAMPLE.COM" autocomplete="off"></label>
+              <label><span>Kerberos config</span><select id="cluster-editor-kerberos-config-ref"><option value="">Select managed config</option></select></label>
+              <label><span>Authentication</span><select id="cluster-editor-kerberos-auth-type"><option value="user-password">User and password</option><option value="keytab">Keytab</option><option value="ccache">Credential cache</option></select></label>
+              <label><span>Kerberos username</span><input id="cluster-editor-kerberos-username" autocomplete="username"></label>
+              <label id="cluster-editor-kerberos-password-field"><span>Kerberos password</span><input id="cluster-editor-kerberos-password" type="password" autocomplete="new-password"></label>
+              <label id="cluster-editor-kerberos-keytab-field" hidden><span>Keytab</span><select id="cluster-editor-kerberos-keytab-ref"><option value="">Select managed keytab</option></select></label>
+              <label id="cluster-editor-kerberos-ccache-field" hidden><span>Credential cache</span><select id="cluster-editor-kerberos-ccache-ref"><option value="">Select managed cache</option></select></label>
+            </div>
+            <small class="field-hint">Managed logical references only. Saved username and password are never displayed; changing these settings requires entering the username again.</small>
+          </div>
+        </fieldset>
+        <label class="wide-field"><span>Description</span><textarea id="cluster-editor-description" rows="2"></textarea></label>
+        <fieldset class="wide-field tls-material-fields" id="cluster-editor-tls-materials" hidden>
+          <legend>TLS materials</legend>
+          <div class="editor-grid">
+            <label><span>Server name (SNI)</span><input id="cluster-editor-tls-server-name" placeholder="broker.example.com" autocomplete="off"></label>
+            <label><span>Minimum TLS version</span><select id="cluster-editor-tls-min-version"><option value="">TLS 1.2 (default)</option><option value="1.2">TLS 1.2</option><option value="1.3">TLS 1.3</option></select></label>
+            <label><span>CA</span><select id="cluster-editor-ca-ref"><option value="">System trust</option></select></label>
+            <label><span>Client certificate</span><select id="cluster-editor-client-cert-ref"><option value="">None</option></select></label>
+            <label><span>Client private key</span><select id="cluster-editor-client-key-ref"><option value="">None</option></select></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="editor-toggles">
+        <label><input id="cluster-editor-tls" type="checkbox"> TLS</label>
+        <label><input id="cluster-editor-readonly" type="checkbox" checked> Read only</label>
+        <label><input id="cluster-editor-enabled" type="checkbox" checked> Enabled</label>
+      </div>
+      <div id="cluster-editor-error" class="form-error" aria-live="polite"></div>
+      <div class="dialog-actions">
+        <button type="button" class="action-button" id="cluster-editor-cancel">Cancel</button>
+        <button type="submit" class="action-button">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="broker-config-dialog">
+    <form method="dialog" id="broker-config-form" class="editor-form">
+      <h2>Broker configuration</h2>
+      <div class="form-grid">
+        <label>Broker <input id="broker-config-broker" readonly></label>
+        <label>Configuration <input id="broker-config-name" readonly></label>
+        <label>Operation <select id="broker-config-operation"><option value="set">Set value</option><option value="delete">Delete override</option></select></label>
+        <label id="broker-config-value-field">New value <input id="broker-config-value" autocomplete="off"></label>
+      </div>
+      <dl class="details-list compact" id="broker-config-context"></dl>
+      <label id="broker-config-confirm-field" hidden>Type configuration name to confirm deletion <input id="broker-config-confirm" autocomplete="off"></label>
+      <p class="form-error" id="broker-config-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="broker-config-cancel">Cancel</button>
+        <button type="button" id="broker-config-preview">Preview</button>
+        <button type="submit" id="broker-config-apply" disabled>Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="message-produce-dialog">
+    <form method="dialog" id="message-produce-form" class="editor-form">
+      <h2>Produce messages</h2>
+      <div class="form-grid">
+        <label>Topic <input id="message-produce-topic" readonly></label>
+        <label>Mode <select id="message-produce-mode"><option value="single">Single record</option><option value="batch">Batch</option></select></label>
+        <label>Input format <select id="message-produce-encoding"><option value="utf8">Text / UTF-8</option><option value="json">JSON</option><option value="base64">Base64</option></select></label>
+        <label id="message-produce-partition-field">Partition <input id="message-produce-partition" type="number" min="0" placeholder="Automatic"></label>
+        <label id="message-produce-timestamp-field">Timestamp <input id="message-produce-timestamp" type="datetime-local"></label>
+      </div>
+      <fieldset class="wide-field">
+        <legend>Schema Registry encoding (optional)</legend>
+        <div class="form-grid">
+          <label>Key subject <input id="message-produce-key-subject" list="message-produce-subjects" placeholder="topic-key"></label>
+          <label>Key version <input id="message-produce-key-version" type="number" min="1" placeholder="Version"></label>
+          <label>Value subject <input id="message-produce-value-subject" list="message-produce-subjects" placeholder="topic-value"></label>
+          <label>Value version <input id="message-produce-value-version" type="number" min="1" placeholder="Version"></label>
+        </div>
+        <datalist id="message-produce-subjects"></datalist>
+        <small class="field-hint">When selected, payload text must be schema-compatible JSON and preview encodes Confluent wire bytes.</small>
+      </fieldset>
+      <div id="message-produce-single-fields">
+        <label class="wide-field">Key <textarea id="message-produce-key" rows="2"></textarea></label>
+        <label class="wide-field">Value <textarea id="message-produce-value" rows="6"></textarea></label>
+        <label class="wide-field">Headers <textarea id="message-produce-headers" rows="3" placeholder='{"trace-id":"value"}'></textarea></label>
+      </div>
+      <label class="wide-field" id="message-produce-batch-field" hidden>Records (JSON array, maximum 100)
+        <textarea id="message-produce-batch" rows="10" placeholder='[{"key":"one","value":"payload","partition":0,"headers":{"trace-id":"a"}}]'></textarea>
+      </label>
+      <div class="form-grid">
+        <label>Template <select id="message-produce-template"><option value="">No template</option></select></label>
+        <label>Template name <input id="message-produce-template-name" maxlength="80" placeholder="Reusable name"></label>
+        <div class="inline-actions">
+          <button type="button" id="message-produce-template-load">Load</button>
+          <button type="button" id="message-produce-template-save">Save</button>
+          <button type="button" id="message-produce-template-delete" class="danger">Delete</button>
+        </div>
+      </div>
+      <dl class="details-list compact" id="message-produce-context"></dl>
+      <label>Type the exact topic name to confirm <input id="message-produce-confirm" autocomplete="off"></label>
+      <p class="form-error" id="message-produce-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="message-produce-cancel">Cancel</button>
+        <button type="button" id="message-produce-preview">Preview</button>
+        <button type="submit" id="message-produce-submit" disabled>Produce</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-records-dialog">
+    <form method="dialog" id="delete-records-form" class="editor-form">
+      <h2>Delete records</h2>
+      <label>Topic <input id="delete-records-topic" readonly></label>
+      <div id="delete-records-partitions" class="partition-boundaries"></div>
+      <button type="button" id="delete-records-add">Add partition</button>
+      <dl class="details-list compact" id="delete-records-preview"></dl>
+      <label>Type the exact topic name after preview <input id="delete-records-confirm" autocomplete="off"></label>
+      <p class="form-error" id="delete-records-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="delete-records-cancel">Cancel</button>
+        <button type="button" id="delete-records-preview-button">Preview</button>
+        <button type="submit" class="danger" id="delete-records-apply" disabled>Delete records</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="topic-mutation-dialog">
+    <form method="dialog" id="topic-mutation-form" class="editor-form">
+      <h2 id="topic-mutation-title">Topic operation</h2>
+      <label>Topic <input id="topic-mutation-name" autocomplete="off"></label>
+      <div class="form-grid" id="topic-create-fields">
+        <label>Partitions <input id="topic-create-partitions" type="number" min="1" value="1"></label>
+        <label>Replication factor <input id="topic-create-replication" type="number" min="1" value="1"></label>
+      </div>
+      <label class="wide-field" id="topic-partitions-field" hidden>Total partitions <input id="topic-total-partitions" type="number" min="1"></label>
+      <fieldset class="wide-field" id="topic-config-set-field">
+        <legend>Topic configuration</legend>
+        <div class="form-grid">
+          <label>Cleanup policy <select id="topic-config-cleanup"><option value="">Keep inherited/current</option><option value="delete">Delete</option><option value="compact">Compact</option><option value="compact,delete">Compact and delete</option></select><small data-topic-config-hint="cleanup.policy"></small></label>
+          <label>Retention <select id="topic-config-retention-preset"><option value="">Keep inherited/current</option><option value="3600000">1 hour</option><option value="86400000">1 day</option><option value="604800000">7 days</option><option value="2592000000">30 days</option><option value="-1">Forever</option><option value="custom">Custom</option></select><small data-topic-config-hint="retention.ms"></small></label>
+          <label>Custom retention (ms) <input id="topic-config-retention" type="number" min="-1" placeholder="604800000"><small>Used only with Custom retention.</small></label>
+          <label>Minimum in-sync replicas <input id="topic-config-min-isr" type="number" min="1" placeholder="Keep inherited/current"><small data-topic-config-hint="min.insync.replicas"></small></label>
+          <label>Segment size (bytes) <input id="topic-config-segment-bytes" type="number" min="1" placeholder="Keep inherited/current"><small data-topic-config-hint="segment.bytes"></small></label>
+          <label>Compression <select id="topic-config-compression"><option value="">Keep inherited/current</option><option value="producer">Producer</option><option value="uncompressed">Uncompressed</option><option value="gzip">gzip</option><option value="snappy">snappy</option><option value="lz4">lz4</option><option value="zstd">zstd</option></select><small data-topic-config-hint="compression.type"></small></label>
+        </div>
+        <label class="wide-field"><span>Additional overrides (one <code>name=value</code> per line)</span><textarea id="topic-config-set" rows="4" placeholder="max.message.bytes=1048576"></textarea></label>
+      </fieldset>
+      <fieldset class="wide-field topic-config-overrides" id="topic-config-delete-field" hidden>
+        <legend>Active topic overrides</legend>
+        <p class="form-note">Select only the overrides that must be removed so the broker default is inherited again.</p>
+        <div id="topic-config-override-list"></div>
+        <input id="topic-config-delete" type="hidden">
+      </fieldset>
+      <section class="wide-field topic-config-diff" id="topic-config-diff" hidden aria-live="polite">
+        <h3>Validated configuration diff</h3>
+        <div id="topic-config-diff-list"></div>
+      </section>
+      <dl class="details-list compact" id="topic-mutation-context"></dl>
+      <label id="topic-mutation-confirm-field">Type the exact topic name to confirm <input id="topic-mutation-confirm" autocomplete="off"></label>
+      <p class="form-error" id="topic-mutation-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="topic-mutation-cancel">Cancel</button>
+        <button type="button" id="topic-mutation-preview">Preview</button>
+        <button type="submit" id="topic-mutation-apply" disabled>Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="saved-table-view-dialog" class="editor-dialog">
+    <form method="dialog" class="editor-form" id="saved-table-view-form">
+      <h2>Saved table views</h2>
+      <label>Saved view <select id="saved-table-view-select"><option value="">Current unsaved view</option></select></label>
+      <div class="form-grid">
+        <label>Name <input id="saved-table-view-name" maxlength="80" autocomplete="off"></label>
+        <label>Filter <input id="saved-table-view-filter" autocomplete="off"></label>
+        <label>Page size <select id="saved-table-view-page-size"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+        <label>Sort <input id="saved-table-view-sort" readonly></label>
+      </div>
+      <fieldset><legend>Visible columns</legend><div id="saved-table-view-columns" class="saved-view-columns"></div></fieldset>
+      <p class="form-note">Views are scoped to this signed-in user, cluster and screen in this browser.</p>
+      <p class="form-error" id="saved-table-view-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="saved-table-view-delete" class="danger">Delete</button>
+        <button type="button" id="saved-table-view-close">Close</button>
+        <button type="button" id="saved-table-view-apply">Apply</button>
+        <button type="submit" id="saved-table-view-save">Save current</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="acl-create-dialog">
+    <form method="dialog" id="acl-create-form" class="editor-form">
+      <h2>Create ACLs</h2>
+      <div id="acl-create-bindings" class="acl-binding-list"></div>
+      <button type="button" id="acl-create-add">Add binding</button>
+      <dl class="details-list compact" id="acl-create-context"></dl>
+      <p class="form-error" id="acl-create-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="acl-create-cancel">Cancel</button>
+        <button type="submit" id="acl-create-submit">Create ACLs</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="acl-delete-dialog">
+    <form method="dialog" id="acl-delete-form" class="editor-form">
+      <h2>Delete ACL</h2>
+      <dl class="details-list compact" id="acl-delete-context"></dl>
+      <div id="acl-delete-matches" class="preview-list"></div>
+      <label>Type the required confirmation <input id="acl-delete-confirm" autocomplete="off"></label>
+      <p class="form-error" id="acl-delete-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="acl-delete-cancel">Cancel</button>
+        <button type="button" id="acl-delete-preview">Preview matches</button>
+        <button type="submit" class="danger" id="acl-delete-apply" disabled>Delete ACLs</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="quota-mutation-dialog">
+    <form method="dialog" id="quota-mutation-form" class="editor-form">
+      <h2 id="quota-mutation-title">Client quota</h2>
+      <label>Entity type <select id="quota-entity-kind"><option value="user">User</option><option value="client-id">Client ID</option><option value="ip">IP</option><option value="user-client-id">User + Client ID</option></select></label>
+      <div class="form-grid">
+        <label>First match <select id="quota-first-match"><option value="exact">Exact</option><option value="default">Default</option></select></label>
+        <label>First name <input id="quota-first-name" autocomplete="off"></label>
+        <label id="quota-second-match-field" hidden>Client ID match <select id="quota-second-match"><option value="exact">Exact</option><option value="default">Default</option></select></label>
+        <label id="quota-second-name-field" hidden>Client ID name <input id="quota-second-name" autocomplete="off"></label>
+      </div>
+      <label>Quota key <select id="quota-config-key"><option value="producer_byte_rate">producer_byte_rate</option><option value="consumer_byte_rate">consumer_byte_rate</option><option value="request_percentage">request_percentage</option><option value="controller_mutation_rate">controller_mutation_rate</option><option value="connection_creation_rate">connection_creation_rate</option></select></label>
+      <label id="quota-value-field">Value <input id="quota-value" type="number" min="0" step="any"></label>
+      <dl class="details-list compact" id="quota-mutation-context"></dl>
+      <label>Type the exact entity label to confirm <input id="quota-mutation-confirm" autocomplete="off"></label>
+      <p class="form-error" id="quota-mutation-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="quota-mutation-cancel">Cancel</button>
+        <button type="button" id="quota-mutation-preview">Preview</button>
+        <button type="submit" id="quota-mutation-apply" disabled>Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="scram-mutation-dialog">
+    <form method="dialog" id="scram-mutation-form" class="editor-form">
+      <h2 id="scram-mutation-title">SCRAM credential</h2>
+      <div class="form-grid">
+        <label>User <input id="scram-user" autocomplete="off"></label>
+        <label>Mechanism <select id="scram-mechanism"><option value="SCRAM-SHA-256">SCRAM-SHA-256</option><option value="SCRAM-SHA-512">SCRAM-SHA-512</option></select></label>
+        <label id="scram-iterations-field">Iterations <input id="scram-iterations" type="number" min="4096" value="4096"></label>
+        <label id="scram-password-field">New password <input id="scram-password" type="password" autocomplete="new-password"></label>
+      </div>
+      <dl class="details-list compact" id="scram-mutation-context"></dl>
+      <label>Type user:mechanism to confirm <input id="scram-confirm" autocomplete="off"></label>
+      <p class="form-error" id="scram-mutation-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="scram-mutation-cancel">Cancel</button>
+        <button type="submit" id="scram-mutation-apply">Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reassignment-plan-dialog">
+    <form method="dialog" id="reassignment-plan-form" class="editor-form">
+      <h2>Plan partition reassignment</h2>
+      <label>Topic <select id="reassignment-plan-topic" required></select></label>
+      <div id="reassignment-plan-changes" class="partition-boundaries"></div>
+      <button type="button" id="reassignment-plan-add">Add partition</button>
+      <dl class="details-list compact" id="reassignment-plan-context"></dl>
+      <div id="reassignment-plan-preview" class="preview-list"></div>
+      <label>Type the exact topic name after preview <input id="reassignment-plan-confirm" autocomplete="off"></label>
+      <p class="form-error" id="reassignment-plan-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="reassignment-plan-cancel">Cancel</button>
+        <button type="button" id="reassignment-plan-preview-button">Preview</button>
+        <button type="submit" id="reassignment-plan-start" disabled>Start reassignment</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="cluster-feature-dialog">
+    <form method="dialog" id="cluster-feature-form" class="editor-form">
+      <h2>Update finalized cluster feature</h2>
+      <div class="form-grid">
+        <label>Feature <input id="cluster-feature-name" readonly></label>
+        <label>Target level <input id="cluster-feature-target" type="number" min="0" step="1" required></label>
+        <label><input id="cluster-feature-downgrade" type="checkbox"> Allow downgrade or deletion</label>
+      </div>
+      <dl class="details-list compact" id="cluster-feature-context"></dl>
+      <div id="cluster-feature-preview" class="preview-list"></div>
+      <label>Type the required confirmation after preview
+        <span id="cluster-feature-confirm-required" class="confirmation-required" hidden></span>
+        <input id="cluster-feature-confirm" autocomplete="off" aria-describedby="cluster-feature-confirm-required">
+      </label>
+      <p class="form-error" id="cluster-feature-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cluster-feature-cancel">Cancel</button>
+        <button type="button" id="cluster-feature-preview-button">Preview</button>
+        <button type="submit" class="danger" id="cluster-feature-apply" disabled>Update feature</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="preferred-leader-dialog">
+    <form method="dialog" id="preferred-leader-form" class="editor-form">
+      <h2>Elect preferred leaders</h2>
+      <div id="preferred-leader-partitions" class="preview-list"></div>
+      <dl class="details-list compact" id="preferred-leader-context"></dl>
+      <label>Type the required confirmation <input id="preferred-leader-confirm" autocomplete="off"></label>
+      <p class="form-error" id="preferred-leader-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="preferred-leader-cancel">Cancel</button>
+        <button type="submit" id="preferred-leader-submit">Elect leaders</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="consumer-group-dialog">
+    <form method="dialog" id="consumer-group-form" class="editor-form">
+      <h2 id="consumer-group-title">Manage consumer group</h2>
+      <dl class="details-list compact" id="consumer-group-context"></dl>
+      <div id="consumer-group-reset-fields">
+        <div class="form-grid">
+          <label>Topic <select id="consumer-group-reset-topic"></select></label>
+          <label>Reset mode
+            <select id="consumer-group-reset-mode">
+              <option value="earliest">Earliest</option>
+              <option value="latest">Latest</option>
+              <option value="offset">Specific offset</option>
+              <option value="timestamp">Timestamp</option>
+            </select>
+          </label>
+          <label id="consumer-group-reset-offset-field">Offset <input id="consumer-group-reset-offset" type="number" min="0" step="1" value="0"></label>
+          <label id="consumer-group-reset-timestamp-field">Timestamp <input id="consumer-group-reset-timestamp" type="datetime-local"></label>
+        </div>
+        <div id="consumer-group-reset-partitions" class="preview-list"></div>
+      </div>
+      <div id="consumer-group-targets" class="preview-list"></div>
+      <div id="consumer-group-reset-preview" class="preview-list"></div>
+      <label>Type the required confirmation <input id="consumer-group-confirm" autocomplete="off"></label>
+      <p class="form-error" id="consumer-group-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="consumer-group-cancel">Cancel</button>
+        <button type="button" id="consumer-group-preview">Preview</button>
+        <button type="submit" class="danger" id="consumer-group-apply" disabled>Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="unclean-leader-dialog">
+    <form method="dialog" id="unclean-leader-form" class="editor-form">
+      <h2>Elect unclean leaders</h2>
+      <p class="form-error">Data loss is expected: Kafka may elect a replica that does not contain the latest acknowledged records.</p>
+      <div id="unclean-leader-partitions" class="preview-list"></div>
+      <dl class="details-list compact" id="unclean-leader-context"></dl>
+      <label>Type the required data-loss confirmation <input id="unclean-leader-confirm" autocomplete="off"></label>
+      <p class="form-error" id="unclean-leader-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="unclean-leader-cancel">Cancel</button>
+        <button type="submit" class="danger" id="unclean-leader-submit" disabled>Accept data loss and elect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reassignment-cancel-dialog">
+    <form method="dialog" id="reassignment-cancel-form" class="editor-form">
+      <h2>Cancel partition reassignment</h2>
+      <dl class="details-list compact" id="reassignment-cancel-context"></dl>
+      <label>Type the required confirmation <input id="reassignment-cancel-confirm" autocomplete="off"></label>
+      <p class="form-error" id="reassignment-cancel-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="reassignment-cancel-close">Cancel</button>
+        <button type="submit" class="danger" id="reassignment-cancel-submit">Cancel reassignment</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="confirm-dialog" id="confirm-dialog">
+    <form method="dialog" id="confirm-form" class="confirm-form">
+      <h2 id="confirm-title">Confirm action</h2>
+      <p id="confirm-message"></p>
+      <div class="dialog-actions">
+        <button type="button" class="action-button" id="confirm-cancel">Cancel</button>
+        <button type="submit" value="confirm" class="action-button danger" id="confirm-submit">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="message-masking-dialog" class="editor-dialog message-masking-dialog" aria-labelledby="message-masking-title">
+    <form method="dialog" id="message-masking-form" class="editor-form message-masking-form">
+      <h2 id="message-masking-title">Message data masking</h2>
+      <p class="muted">Masking is applied on the server before message bytes reach the browser. JSON paths also traverse arrays.</p>
+      <div class="form-grid">
+        <label>Mode
+          <select id="message-masking-mode">
+            <option value="none">Disabled</option>
+            <option value="json_show_by_default">Show by default — listed paths are masked</option>
+            <option value="json_mask_by_default">Mask by default — only listed paths are shown</option>
+          </select>
+        </label>
+        <label>Replacement <input id="message-masking-replacement" maxlength="256" value="xxxx"></label>
+      </div>
+      <div class="masking-rules-heading">
+        <strong>Topic rules</strong>
+        <button type="button" id="message-masking-add-rule">Add rule</button>
+      </div>
+      <div id="message-masking-rules" class="message-masking-rules"></div>
+      <div id="message-masking-preview" class="preview-list" hidden></div>
+      <label><span>Type exactly: <code id="message-masking-required">UPDATE MESSAGE MASKING</code></span>
+        <input id="message-masking-confirmation" autocomplete="off">
+      </label>
+      <p class="form-error" id="message-masking-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="message-masking-cancel">Cancel</button>
+        <button type="button" id="message-masking-preview-button">Preview</button>
+        <button type="submit" class="danger" id="message-masking-save" disabled>Save masking policy</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="/src/app/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+---
+stages:
+  - verify
+  - build
+  - publish
+
+default:
+  image: docker:28-cli
+  services:
+    - name: docker:28-dind
+      alias: docker
+  tags:
+    - general-purpose
+  before_script:
+    - docker info
+
+variables:
+  DOCKER_BUILDKIT: '1'
+  DOCKER_HOST: 'tcp://docker:2375'
+  DOCKER_TLS_CERTDIR: ''
+  DEVELOPMENT_IMAGE: $CI_REGISTRY_IMAGE/dev:$CI_COMMIT_SHORT_SHA
+  PRODUCTION_IMAGE: $CI_REGISTRY_IMAGE/kafkamenu:$CI_COMMIT_SHA
+  CONNECT_PRODUCTION_IMAGE: $CI_REGISTRY_IMAGE/kafka-connect:$CI_COMMIT_SHA
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+
+development:
+  stage: verify
+  script:
+    # Build the development image first, then execute tests inside that image.
+    - docker build --pull --target development --build-arg VERSION=$CI_COMMIT_SHORT_SHA --tag $DEVELOPMENT_IMAGE --file docker/Dockerfile .
+    - docker run --rm --entrypoint go $DEVELOPMENT_IMAGE test ./...
+
+helm-lint:
+  stage: verify
+  image: alpine/helm:3.17.3
+  services: []
+  before_script: []
+  script:
+    - helm lint kubernetes/kafkamenu
+    - helm template kafka-menu kubernetes/kafkamenu --namespace kafkamenu >/dev/null
+
+production-build:
+  stage: build
+  rules:
+    # Default-branch and tag pipelines build in production-publish instead.
+    - if: '$CI_COMMIT_TAG'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: never
+    - when: on_success
+  script:
+    # The production target contains go build only; it does not run tests.
+    - docker build --pull --target production --build-arg VERSION=$CI_COMMIT_SHORT_SHA --build-arg REVISION=$CI_COMMIT_SHA --tag $PRODUCTION_IMAGE --file docker/Dockerfile .
+    - docker build --pull --build-arg CONFLUENT_VERSION=8.3.0 --tag $CONNECT_PRODUCTION_IMAGE --file docker/Dockerfile.connect .
+
+production-publish:
+  stage: publish
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  before_script:
+    - docker info
+    - echo $CI_REGISTRY_PASSWORD | docker login --username $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+  script:
+    # Build directly from the committed source, then push immutable SHA tags.
+    - docker build --pull --target production --build-arg VERSION=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA} --build-arg REVISION=$CI_COMMIT_SHA --tag $PRODUCTION_IMAGE --file docker/Dockerfile .
+    - docker build --pull --build-arg CONFLUENT_VERSION=8.3.0 --tag $CONNECT_PRODUCTION_IMAGE --file docker/Dockerfile.connect .
+    - docker push $PRODUCTION_IMAGE
+    - docker push $CONNECT_PRODUCTION_IMAGE
+    # Tags publish a release tag; the default branch publishes latest.
+    - export RELEASE_TAG=${CI_COMMIT_TAG:-latest}
+    - docker tag $PRODUCTION_IMAGE $CI_REGISTRY_IMAGE/kafkamenu:$RELEASE_TAG
+    - docker tag $CONNECT_PRODUCTION_IMAGE $CI_REGISTRY_IMAGE/kafka-connect:$RELEASE_TAG
+    - docker push $CI_REGISTRY_IMAGE/kafkamenu:$RELEASE_TAG
+    - docker push $CI_REGISTRY_IMAGE/kafka-connect:$RELEASE_TAG
+    # Kubernetes consumes only images produced by the production targets.
+    - docker tag $PRODUCTION_IMAGE $CI_REGISTRY_IMAGE/kafkamenu:prod
+    - docker tag $CONNECT_PRODUCTION_IMAGE $CI_REGISTRY_IMAGE/kafka-connect:prod
+    - docker push $CI_REGISTRY_IMAGE/kafkamenu:prod
+    - docker push $CI_REGISTRY_IMAGE/kafka-connect:prod

@@ -1,0 +1,191 @@
+replicaCount: 1
+revisionHistoryLimit: 3
+
+image:
+  repository: registry.example.com/group/kafka-menu/kafkamenu
+  tag: prod
+  digest: ""
+  pullPolicy: Always
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+initContainer:
+  image:
+    repository: busybox
+    tag: "1.37.0"
+    pullPolicy: IfNotPresent
+  securityContext:
+    runAsUser: 0
+    runAsGroup: 0
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+      add:
+        - CHOWN
+        - FOWNER
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+  hosts:
+    - host: kafkamenu.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: kafkamenu-tls
+      hosts:
+        - kafkamenu.example.com
+
+traefikMiddleware:
+  enabled: true
+  apiVersion: traefik.io/v1alpha1
+  headers:
+    contentTypeNosniff: true
+    browserXssFilter: true
+    frameDeny: true
+    referrerPolicy: no-referrer
+    stsSeconds: 31536000
+    stsIncludeSubdomains: true
+    stsPreload: false
+  buffering:
+    maxRequestBodyBytes: 1048576
+    memRequestBodyBytes: 1048576
+
+networkPolicy:
+  enabled: true
+  ingressNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: traefik
+  extraIngress: []
+
+persistence:
+  enabled: true
+  existingClaim: ""
+  retain: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  annotations: {}
+
+secrets:
+  application:
+    create: false
+    existingSecret: kafkamenu-secrets
+    stringData: {}
+  rootBootstrap:
+    create: false
+    existingSecret: kafkamenu-root-bootstrap
+    bcryptHash: ""
+
+config:
+  AUTH_MODE: required
+  HTTP_ADDR: ":8080"
+  HEALTHCHECK_URL: http://127.0.0.1:8080/healthz
+  LOG_LEVEL: info
+  REQUEST_TIMEOUT: 10s
+  READINESS_TIMEOUT: 2s
+  READINESS_REQUIRE_KAFKA: "false"
+  READINESS_REQUIRE_SCHEMA_REGISTRY: "false"
+  READINESS_REQUIRE_KSQLDB: "false"
+  STATIC_ASSETS_MODE: embedded
+  STATIC_ASSETS_DIR: ""
+  CERTIFICATE_VOLUME_DIR: /var/lib/kafkamenu/certificates
+  KERBEROS_VOLUME_DIR: /var/lib/kafkamenu/kerberos
+  ROOT_PASSWORD_BCRYPT_FILE: /var/lib/kafkamenu/root/root.bcrypt
+  PUBLIC_BASE_URL: https://kafkamenu.example.com
+  KEYCLOAK_ISSUER_URL: https://keycloak.example.com/realms/kafkamenu
+  KEYCLOAK_PUBLIC_URL: https://keycloak.example.com/realms/kafkamenu
+  KEYCLOAK_CLIENT_ID: kafkamenu-web
+  OIDC_ENABLED: "true"
+  OIDC_SESSION_TTL: 8h
+  AUDIT_INCLUDE_OIDC_EMAIL: "false"
+  TRUSTED_PROXIES: ""
+  KAFKA_CLUSTER_ID: production-kafka
+  KAFKA_CLUSTER_NAME: Production Kafka
+  KAFKA_CLUSTER_READONLY: "true"
+  KAFKA_BOOTSTRAP_SERVERS: kafka-1.kafka:9092,kafka-2.kafka:9092,kafka-3.kafka:9092
+  KAFKA_TLS_ENABLED: "false"
+  KAFKA_SASL_MECHANISM: ""
+  KAFKA_SECRET_REF: ""
+  SCHEMA_REGISTRY_URL: http://schema-registry.kafka:8081
+  KSQLDB_URL: http://ksqldb.kafka:8088
+
+extraEnv: []
+extraEnvFrom: []
+
+livenessProbe:
+  enabled: true
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  enabled: true
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+extraVolumes: []
+extraVolumeMounts: []

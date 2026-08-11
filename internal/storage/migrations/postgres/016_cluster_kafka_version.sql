@@ -1,0 +1,2 @@
+ALTER TABLE clusters
+ADD COLUMN kafka_version TEXT NOT NULL DEFAULT '';

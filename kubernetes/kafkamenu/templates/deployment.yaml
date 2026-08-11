@@ -1,0 +1,144 @@
+{{- if ne .Values.image.tag "prod" }}
+{{- fail "Kubernetes deployments must use the production image tag: image.tag=prod" }}
+{{- end }}
+{{- if ne (index .Values.config "AUTH_MODE") "required" }}
+{{- fail "Kubernetes deployments require config.AUTH_MODE=required" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kafkamenu.fullname" . }}
+  labels:
+    {{- include "kafkamenu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "kafkamenu.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  strategy:
+    {{- toYaml .Values.strategy | nindent 4 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "kafkamenu.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "kafkamenu.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: initialize-managed-storage
+          image: "{{ .Values.initContainer.image.repository }}:{{ .Values.initContainer.image.tag }}"
+          imagePullPolicy: {{ .Values.initContainer.image.pullPolicy }}
+          command:
+            - sh
+            - -ec
+            - |
+              install -d -m 0700 -o 65532 -g 65532 /managed/certificates /managed/kerberos /managed/root
+              if [ ! -s /managed/root/root.bcrypt ]; then
+                install -m 0600 -o 65532 -g 65532 /bootstrap/root.bcrypt /managed/root/root.bcrypt
+              fi
+              chown -R 65532:65532 /managed/certificates /managed/kerberos /managed/root
+              chmod 0700 /managed/certificates /managed/kerberos /managed/root
+              chmod 0600 /managed/root/root.bcrypt
+          securityContext:
+            {{- toYaml .Values.initContainer.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: managed-storage
+              mountPath: /managed
+            - name: root-bootstrap
+              mountPath: /bootstrap
+              readOnly: true
+      containers:
+        - name: kafkamenu
+          image: {{ include "kafkamenu.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "kafkamenu.fullname" . }}
+            - secretRef:
+                name: {{ include "kafkamenu.applicationSecretName" . }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if .Values.livenessProbe.enabled }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.livenessProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.readinessProbe.enabled }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: managed-storage
+              mountPath: /var/lib/kafkamenu
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: managed-storage
+          persistentVolumeClaim:
+            claimName: {{ include "kafkamenu.persistenceClaimName" . }}
+        - name: root-bootstrap
+          secret:
+            secretName: {{ include "kafkamenu.rootBootstrapSecretName" . }}
+            defaultMode: 0400
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

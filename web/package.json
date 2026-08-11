@@ -1,0 +1,21 @@
+{
+  "name": "kafkamenu-web",
+  "private": true,
+  "version": "0.1.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "smoke:webui": "node scripts/webui-smoke.mjs",
+    "smoke:ui-consistency": "node scripts/ui-consistency-focused-smoke.mjs",
+    "smoke:session": "node scripts/session-invalidation-smoke.mjs",
+    "smoke:session-expiry": "node scripts/session-expiry-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.61.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.6"
+  }
+}

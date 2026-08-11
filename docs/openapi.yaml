@@ -1,0 +1,1991 @@
+openapi: 3.0.3
+info:
+  title: Kafka Menu HTTP API
+  version: 1.0.0
+  description: |
+    Reachable HTTP/JSON and SSE contract for Kafka Menu. Browser authentication
+    uses an HttpOnly local-root or OIDC session cookie. Unsafe API calls also
+    require the signed CSRF cookie value in X-KafkaMenu-CSRF. Authorization,
+    cluster assignment, readonly policy and Kafka ACLs are enforced server-side.
+servers:
+  - url: http://localhost:18080
+    description: Local Docker Swarm stack
+tags:
+  - name: Session
+  - name: Metadata
+  - name: Topics
+  - name: Consumer groups
+  - name: Messages
+  - name: Governance
+  - name: Operations
+  - name: Clusters
+  - name: Materials
+  - name: Access
+  - name: Platform
+  - name: Kafka Connect
+  - name: Streams
+  - name: Process
+security:
+  - rootSession: []
+  - oidcSession: []
+paths:
+  /healthz:
+    get:
+      tags: [Process]
+      operationId: health
+      security: []
+      responses:
+        '200': {description: Process is serving HTTP, content: {text/plain: {schema: {type: string}}}}
+  /readyz:
+    get:
+      tags: [Process]
+      operationId: readiness
+      security: []
+      responses:
+        '200': {$ref: '#/components/responses/JsonOK'}
+        '503': {$ref: '#/components/responses/APIError'}
+  /api/v1/root/session:
+    get:
+      tags: [Session]
+      operationId: getRootSession
+      security: []
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Session]
+      operationId: loginRoot
+      security: []
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RootLogin'}
+      responses:
+        '200': {$ref: '#/components/responses/JsonOK'}
+        '401': {$ref: '#/components/responses/APIError'}
+        '429': {$ref: '#/components/responses/APIError'}
+    put:
+      tags: [Session]
+      operationId: rotateRootPassword
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RootPasswordRotation'}
+      responses:
+        '200': {$ref: '#/components/responses/JsonOK'}
+        '400': {$ref: '#/components/responses/APIError'}
+        '401': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/APIError'}
+    delete:
+      tags: [Session]
+      operationId: logoutRoot
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [confirmation]
+              properties: {confirmation: {type: string, description: Must exactly match the endpoint name.}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '403': {$ref: '#/components/responses/APIError'}}
+  /api/v1/oidc/session:
+    get:
+      tags: [Session]
+      operationId: getOIDCSession
+      security: []
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    delete:
+      tags: [Session]
+      operationId: logoutOIDC
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '403': {$ref: '#/components/responses/APIError'}}
+  /auth/oidc/login:
+    get:
+      tags: [Session]
+      operationId: beginOIDCLogin
+      security: []
+      responses:
+        '302': {description: Redirect to Keycloak, headers: {Location: {schema: {type: string, format: uri}}}}
+        '503': {description: OIDC unavailable}
+  /auth/oidc/callback:
+    get:
+      tags: [Session]
+      operationId: completeOIDCLogin
+      security: []
+      parameters:
+        - {name: state, in: query, schema: {type: string}}
+        - {name: code, in: query, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}}
+      responses:
+        '302': {description: Session established and redirected to WebUI}
+        '401': {description: OIDC validation failed}
+  /api/v1/bootstrap:
+    get:
+      tags: [Metadata]
+      operationId: getBootstrap
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/overview:
+    get:
+      tags: [Metadata]
+      operationId: getOverview
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/brokers:
+    get:
+      tags: [Metadata]
+      operationId: listBrokers
+      description: Returns the persisted PostgreSQL broker diagnostic read model without calling Kafka.
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/brokers/refresh:
+    post:
+      tags: [Metadata]
+      operationId: refreshBrokerDiagnostics
+      description: Queues a deduplicated per-node diagnostic refresh for the active session cluster.
+      responses:
+        '202': {description: Broker diagnostic refresh queued.}
+        '403': {$ref: '#/components/responses/APIError'}
+        '503': {$ref: '#/components/responses/APIError'}
+  /api/v1/brokers/features:
+    get:
+      tags: [Metadata]
+      operationId: getBrokerFeatures
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/brokers/storage:
+    get:
+      tags: [Metadata]
+      operationId: listBrokerStorage
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageToken'}
+        - {$ref: '#/components/parameters/Filter'}
+        - {$ref: '#/components/parameters/Fields'}
+        - {$ref: '#/components/parameters/Timeout'}
+        - {name: broker_id, in: query, schema: {type: integer, format: int32}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/brokers/configs:
+    get:
+      tags: [Metadata]
+      operationId: listBrokerConfigs
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageToken'}
+        - {$ref: '#/components/parameters/Filter'}
+        - {$ref: '#/components/parameters/Fields'}
+        - {$ref: '#/components/parameters/Timeout'}
+        - {name: broker_id, in: query, schema: {type: integer, format: int32}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    patch:
+      tags: [Operations]
+      operationId: alterBrokerConfigs
+      description: Requires broker.alter_config, writable cluster, preview intent and idempotency.
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/cluster-features:
+    get:
+      tags: [Metadata]
+      operationId: listClusterFeatureLevels
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/cluster-features/preview:
+    post:
+      tags: [Operations]
+      operationId: previewClusterFeatureUpdate
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/cluster-features/apply:
+    post:
+      tags: [Operations]
+      operationId: applyClusterFeatureUpdate
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/topics:
+    get:
+      tags: [Topics]
+      operationId: listTopics
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}, {$ref: '#/components/parameters/Sort'}, {$ref: '#/components/parameters/Order'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Topics]
+      operationId: createTopic
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/topics/{topic}:
+    parameters: [{$ref: '#/components/parameters/Topic'}]
+    get:
+      tags: [Topics]
+      operationId: getTopic
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '404': {$ref: '#/components/responses/APIError'}}
+    delete:
+      tags: [Topics]
+      operationId: deleteTopic
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/topics/{topic}/partitions:
+    parameters: [{$ref: '#/components/parameters/Topic'}]
+    post:
+      tags: [Topics]
+      operationId: createTopicPartitions
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/topics/{topic}/configs:
+    parameters: [{$ref: '#/components/parameters/Topic'}]
+    patch:
+      tags: [Topics]
+      operationId: alterTopicConfigs
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/consumer-groups:
+    get:
+      tags: [Consumer groups]
+      operationId: listConsumerGroups
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/consumer-groups/{group}:
+    parameters: [{$ref: '#/components/parameters/Group'}]
+    get:
+      tags: [Consumer groups]
+      operationId: getConsumerGroup
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    delete:
+      tags: [Consumer groups]
+      operationId: deleteConsumerGroup
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/consumer-groups/{group}/offset:
+    parameters: [{$ref: '#/components/parameters/Group'}]
+    delete:
+      tags: [Consumer groups]
+      operationId: deleteConsumerGroupOffset
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/consumer-groups/{group}/offset-reset/preview:
+    parameters: [{$ref: '#/components/parameters/Group'}]
+    post:
+      tags: [Consumer groups]
+      operationId: previewConsumerOffsetReset
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/consumer-groups/{group}/offset-reset/apply:
+    parameters: [{$ref: '#/components/parameters/Group'}]
+    post:
+      tags: [Consumer groups]
+      operationId: applyConsumerOffsetReset
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/consumer-groups/{group}/offset-delete/preview:
+    parameters: [{$ref: '#/components/parameters/Group'}]
+    post:
+      tags: [Consumer groups]
+      operationId: previewConsumerOffsetDelete
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/consumer-groups/{group}/offset-delete/apply:
+    parameters: [{$ref: '#/components/parameters/Group'}]
+    post:
+      tags: [Consumer groups]
+      operationId: applyConsumerOffsetDelete
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/consumer-groups/{group}/members/remove:
+    parameters: [{$ref: '#/components/parameters/Group'}]
+    post:
+      tags: [Consumer groups]
+      operationId: removeConsumerGroupMembers
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/messages:
+    get:
+      tags: [Messages]
+      operationId: readMessages
+      parameters:
+        - {name: topic, in: query, required: true, schema: {type: string}}
+        - {name: partition, in: query, schema: {type: integer, format: int32, default: 0}}
+        - {name: start, in: query, schema: {type: string, enum: [offset, earliest, latest, timestamp]}}
+        - {name: offset, in: query, schema: {type: integer, format: int64}}
+        - {name: timestamp, in: query, schema: {type: string, format: date-time}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+        - {name: max_bytes, in: query, schema: {type: integer, minimum: 1}}
+        - {name: decode, in: query, schema: {type: string, enum: [base64, utf8, json], default: base64}}
+        - {name: raw_avro_topic_pattern, in: query, schema: {type: string, maxLength: 256}, description: Required when a raw key/value schema is selected; RE2 topic expression.}
+        - {name: raw_key_subject, in: query, schema: {type: string}}
+        - {name: raw_key_version, in: query, schema: {type: integer, minimum: 1}}
+        - {name: raw_value_subject, in: query, schema: {type: string}}
+        - {name: raw_value_version, in: query, schema: {type: integer, minimum: 1}}
+        - {name: filter_key, in: query, schema: {type: string, maxLength: 256}, description: Case-insensitive substring within the bounded key window.}
+        - {name: filter_header, in: query, schema: {type: string, maxLength: 256}, description: Exact header name.}
+        - {name: filter_header_value, in: query, schema: {type: string, maxLength: 256}}
+        - {name: filter_json_field, in: query, schema: {type: string, enum: [key, value]}}
+        - {name: filter_json_path, in: query, schema: {type: string, maxLength: 256}, description: Dot-separated object fields or array indexes, maximum depth 16.}
+        - {name: filter_json_value, in: query, schema: {type: string, maxLength: 256}}
+        - {name: unmask, in: query, schema: {type: boolean, default: false}, description: Requires the separate message.unmask capability and creates an audit event without payload data.}
+      responses: {'200': {$ref: '#/components/responses/MessageRead'}}
+    post:
+      tags: [Messages]
+      operationId: produceMessage
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProduceMessage'}}}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/messages/batch:
+    post:
+      tags: [Messages]
+      operationId: produceMessageBatch
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/message-masking:
+    get:
+      tags: [Messages]
+      operationId: getMessageMasking
+      responses:
+        '200':
+          description: Current server-side message masking policy.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MessageMaskingResponse'}}}
+    put:
+      tags: [Messages]
+      operationId: updateMessageMasking
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MessageMaskingUpdate'}}}
+      responses:
+        '200':
+          description: Persisted masking policy and audit event.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MessageMaskingResponse'}}}
+  /api/v1/messages/produce/preview:
+    post:
+      tags: [Messages]
+      operationId: previewProducedMessages
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProducePreviewRequest'}}}
+      responses:
+        '200':
+          description: Validated records encoded into the bytes that the audited produce endpoint will receive.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProducePreviewResponse'}}}
+  /api/v1/messages/delete-records/preview:
+    post:
+      tags: [Messages]
+      operationId: previewDeleteRecords
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/messages/delete-records/apply:
+    post:
+      tags: [Messages]
+      operationId: applyDeleteRecords
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/acls:
+    get:
+      tags: [Governance]
+      operationId: listACLs
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Governance]
+      operationId: createACLs
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+    delete:
+      tags: [Governance]
+      operationId: deleteACLs
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/acls/delete-preview:
+    post:
+      tags: [Governance]
+      operationId: previewDeleteACLs
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/quotas:
+    get:
+      tags: [Governance]
+      operationId: listQuotas
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    patch:
+      tags: [Governance]
+      operationId: updateQuota
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/scram:
+    get:
+      tags: [Governance]
+      operationId: listSCRAMCredentials
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Governance]
+      operationId: upsertSCRAMCredential
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SCRAMMutation'}}}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}, '409': {$ref: '#/components/responses/APIError'}}
+    delete:
+      tags: [Governance]
+      operationId: deleteSCRAMCredential
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/reassignments:
+    get:
+      tags: [Operations]
+      operationId: listReassignments
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/reassignments/preview:
+    post:
+      tags: [Operations]
+      operationId: previewReassignment
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/reassignments/start:
+    post:
+      tags: [Operations]
+      operationId: startReassignment
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/reassignments/cancel:
+    post:
+      tags: [Operations]
+      operationId: cancelReassignment
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/leadership/preferred:
+    post:
+      tags: [Operations]
+      operationId: electPreferredLeaders
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/leadership/unclean:
+    post:
+      tags: [Operations]
+      operationId: electUncleanLeaders
+      description: Data-loss-risk operation requiring exact confirmation and dedicated capability.
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/DurableOperation'}}
+  /api/v1/operations:
+    get:
+      tags: [Operations]
+      operationId: listOperations
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/audit:
+    get:
+      tags: [Audit]
+      operationId: listAuditEvents
+      description: Cursor-paged audit history with tokens bound to all filters.
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageToken'}
+        - {$ref: '#/components/parameters/Filter'}
+        - {$ref: '#/components/parameters/Fields'}
+        - {$ref: '#/components/parameters/Timeout'}
+        - {name: principal, in: query, schema: {type: string}}
+        - {name: cluster, in: query, schema: {type: string}}
+        - {name: operation, in: query, schema: {type: string}}
+        - {name: result, in: query, schema: {type: string, enum: [all, success, failure]}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+  /api/v1/clusters:
+    get:
+      tags: [Clusters]
+      operationId: listClusters
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Clusters]
+      operationId: createCluster
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ClusterInput'}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '422': {$ref: '#/components/responses/APIError'}}
+  /api/v1/clusters/export:
+    get:
+      tags: [Clusters]
+      operationId: exportClusters
+      description: Export contains non-secret settings only.
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/clusters/import:
+    post:
+      tags: [Clusters]
+      operationId: importClusters
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/clusters/{clusterId}:
+    parameters: [{$ref: '#/components/parameters/ClusterId'}]
+    get:
+      tags: [Clusters]
+      operationId: getCluster
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '404': {$ref: '#/components/responses/APIError'}}
+    put:
+      tags: [Clusters]
+      operationId: updateCluster
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ClusterInput'}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '422': {$ref: '#/components/responses/APIError'}}
+    delete:
+      tags: [Clusters]
+      operationId: deleteCluster
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'204': {$ref: '#/components/responses/NoContent'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/clusters/{clusterId}/test-connection:
+    parameters: [{$ref: '#/components/parameters/ClusterId'}]
+    post:
+      tags: [Clusters]
+      operationId: testClusterConnection
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/clusters/{clusterId}/select:
+    parameters: [{$ref: '#/components/parameters/ClusterId'}]
+    post:
+      tags: [Clusters]
+      operationId: selectSessionCluster
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '403': {$ref: '#/components/responses/APIError'}}
+  /api/v1/clusters/{clusterId}/tls-materials:
+    parameters: [{$ref: '#/components/parameters/ClusterId'}]
+    get:
+      tags: [Clusters]
+      operationId: getClusterTLSMaterialReferences
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/clusters/{clusterId}/kerberos-settings:
+    parameters: [{$ref: '#/components/parameters/ClusterId'}]
+    get:
+      tags: [Clusters]
+      operationId: getClusterKerberosSettings
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/clusters/{clusterId}/members:
+    parameters: [{$ref: '#/components/parameters/ClusterId'}]
+    get:
+      tags: [Clusters]
+      operationId: listClusterMembers
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    put:
+      tags: [Clusters]
+      operationId: assignClusterMember
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    delete:
+      tags: [Clusters]
+      operationId: removeClusterMember
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'204': {$ref: '#/components/responses/NoContent'}}
+  /api/v1/certificates:
+    get:
+      tags: [Materials]
+      operationId: listCertificateMaterials
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Materials]
+      operationId: addCertificateMaterial
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MaterialInput'}}}
+      responses: {'201': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/certificates/{materialId}:
+    parameters: [{$ref: '#/components/parameters/MaterialId'}]
+    put:
+      tags: [Materials]
+      operationId: replaceCertificateMaterial
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReplacement'}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '422': {$ref: '#/components/responses/APIError'}}
+    delete:
+      tags: [Materials]
+      operationId: deleteCertificateMaterial
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'204': {$ref: '#/components/responses/NoContent'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/kerberos-materials:
+    get:
+      tags: [Materials]
+      operationId: listKerberosMaterials
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Materials]
+      operationId: addKerberosMaterial
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MaterialInput'}}}
+      responses: {'201': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/kerberos-materials/{materialId}:
+    parameters: [{$ref: '#/components/parameters/MaterialId'}]
+    put:
+      tags: [Materials]
+      operationId: replaceKerberosMaterial
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReplacement'}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    delete:
+      tags: [Materials]
+      operationId: deleteKerberosMaterial
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'204': {$ref: '#/components/responses/NoContent'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/settings:
+    get:
+      tags: [Metadata]
+      operationId: getSettings
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/capabilities:
+    get:
+      tags: [Access]
+      operationId: listCapabilities
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/groups:
+    get:
+      tags: [Access]
+      operationId: listAccessGroups
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Access]
+      operationId: createAccessGroup
+      description: Creates an access profile from role_bindings only; legacy direct capabilities are rejected.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/groups/{groupId}:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    get:
+      tags: [Access]
+      operationId: getAccessGroup
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    put:
+      tags: [Access]
+      operationId: updateAccessGroup
+      description: Replaces an access profile using role_bindings only; legacy direct capabilities are rejected.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    delete:
+      tags: [Access]
+      operationId: deleteAccessGroup
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'204': {$ref: '#/components/responses/NoContent'}}
+  /api/v1/access/groups/{groupId}/versions:
+    parameters: [{$ref: '#/components/parameters/GroupId'}]
+    get:
+      tags: [Access]
+      operationId: listAccessRoleSetVersions
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/groups/{groupId}/versions/{version}/restore:
+    parameters:
+      - {$ref: '#/components/parameters/GroupId'}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    post:
+      tags: [Access]
+      operationId: restoreAccessRoleSetVersion
+      description: Restores a snapshot as a new current version in the same transaction as its success audit event; exact confirmation is required.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/roles:
+    get:
+      tags: [Access]
+      operationId: listAccessRoles
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Access]
+      operationId: createAccessRole
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/roles/{roleId}:
+    parameters: [{name: roleId, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [Access]
+      operationId: getAccessRole
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    put:
+      tags: [Access]
+      operationId: updateAccessRole
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    delete:
+      tags: [Access]
+      operationId: deleteAccessRole
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'204': {$ref: '#/components/responses/NoContent'}}
+  /api/v1/access/roles/{roleId}/versions:
+    parameters: [{name: roleId, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [Access]
+      operationId: listAccessRoleVersions
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/roles/{roleId}/versions/{version}/restore:
+    parameters:
+      - {name: roleId, in: path, required: true, schema: {type: string}}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    post:
+      tags: [Access]
+      operationId: restoreAccessRoleVersion
+      description: Restores a snapshot as a new current version in the same transaction as its success audit event; exact confirmation is required.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/users/{source}/{principalId}/groups:
+    parameters:
+      - {name: source, in: path, required: true, schema: {type: string}}
+      - {name: principalId, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [Access]
+      operationId: replacePrincipalGroups
+      description: Atomically replaces the complete local Kafka Menu group set for an identity-only Keycloak principal.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'204': {$ref: '#/components/responses/NoContent'}}
+  /api/v1/access/effective:
+    get:
+      tags: [Access]
+      operationId: getEffectiveAccess
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/simulate:
+    post:
+      tags: [Access]
+      operationId: simulatePrincipalAccess
+      description: Evaluates one principal, cluster, resource and capability without executing the operation, using the same Role Set union and scope rules as authorization.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/diff/role:
+    post:
+      tags: [Access]
+      operationId: previewAccessRoleDiff
+      description: Reports added and removed permissions, currently affected principals and dangerous permission expansion before saving a role.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/diff/role-set:
+    post:
+      tags: [Access]
+      operationId: previewAccessRoleSetDiff
+      description: Reports added and removed role bindings, currently affected principals and widened cluster or resource scopes before saving a Role Set.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/principals:
+    get:
+      tags: [Access]
+      operationId: listKnownPrincipals
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}, {name: sort, in: query, schema: {type: string, enum: [username, email, source, last_seen, groups]}}, {$ref: '#/components/parameters/Order'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/access/principals/{source}/{principalId}:
+    parameters: [{name: source, in: path, required: true, schema: {type: string}}, {name: principalId, in: path, required: true, schema: {type: string}}]
+    delete:
+      tags: [Access]
+      operationId: deleteKnownPrincipal
+      description: Deletes only the Kafka Menu identity and assignments; exact verified email confirmation is required and Keycloak is unchanged.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'204': {$ref: '#/components/responses/NoContent'}}
+  /api/v1/access/principals/{source}/{principalId}/suspend:
+    parameters: [{name: source, in: path, required: true, schema: {type: string}}, {name: principalId, in: path, required: true, schema: {type: string}}]
+    post:
+      tags: [Access]
+      operationId: suspendKnownPrincipal
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'204': {$ref: '#/components/responses/NoContent'}}
+  /api/v1/access/principals/{source}/{principalId}/activate:
+    parameters: [{name: source, in: path, required: true, schema: {type: string}}, {name: principalId, in: path, required: true, schema: {type: string}}]
+    post:
+      tags: [Access]
+      operationId: activateKnownPrincipal
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'204': {$ref: '#/components/responses/NoContent'}}
+  /api/v1/access/principals/{source}/{principalId}/revoke-sessions:
+    parameters: [{name: source, in: path, required: true, schema: {type: string}}, {name: principalId, in: path, required: true, schema: {type: string}}]
+    post:
+      tags: [Access]
+      operationId: revokeKnownPrincipalSessions
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/schema-registry/subjects:
+    get:
+      tags: [Platform]
+      operationId: listSchemaSubjects
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}, {name: sort, in: query, schema: {type: string, enum: [name]}}, {$ref: '#/components/parameters/Order'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/schema-registry/subject-summaries:
+    get:
+      tags: [Platform]
+      operationId: summarizeSchemaSubjects
+      description: Bounded background metadata enrichment for subjects already visible in the paged directory. At most 100 repeated subject parameters are accepted and the total upstream work is limited to five seconds.
+      parameters:
+        - name: subject
+          in: query
+          required: true
+          description: Visible Schema Registry subject. Repeat for additional subjects.
+          schema: {type: array, minItems: 1, maxItems: 100, items: {type: string, minLength: 1, maxLength: 512}}
+          style: form
+          explode: true
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/subjects/{subject}/versions:
+    parameters: [{$ref: '#/components/parameters/Subject'}]
+    get:
+      tags: [Platform]
+      operationId: listSchemaVersions
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    post:
+      tags: [Platform]
+      operationId: registerSchemaVersion
+      description: Registers the exact schema that produced the still-valid preview token. When the selected endpoint advertises support, the request may include typed `metadata`, `rule_set`, and `normalize` fields. Requires `schema_registry.create`, exact `REGISTER <subject>` confirmation and mutation audit.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/subjects/{subject}/versions/preview:
+    parameters: [{$ref: '#/components/parameters/Subject'}]
+    post:
+      tags: [Platform]
+      operationId: previewSchemaVersion
+      description: Validates Avro, JSON Schema or Protobuf syntax, recursively resolves bounded references, checks compatibility, and rejects metadata, rule sets, or normalization not explicitly advertised by the selected endpoint. The signed request digest covers all advanced fields without returning schema source or sensitive metadata values in the preview token.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/subjects/{subject}/versions/{version}:
+    parameters:
+      - {$ref: '#/components/parameters/Subject'}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    get:
+      tags: [Platform]
+      operationId: getSchemaVersion
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    delete:
+      tags: [Platform]
+      operationId: deleteSchemaVersion
+      description: Soft or permanent deletion after bounded reverse-reference verification. Requires `schema_registry.delete_version` and exact confirmation, prefixed with `PERMANENT` for permanent deletion.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/subjects/{subject}:
+    parameters: [{$ref: '#/components/parameters/Subject'}]
+    delete:
+      tags: [Platform]
+      operationId: deleteSchemaSubject
+      description: Soft or permanent subject deletion after inventory and reverse-reference checks. Requires `schema_registry.delete_subject` and exact confirmation.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/subjects/{subject}/versions/{version}/referenced-by:
+    parameters:
+      - {$ref: '#/components/parameters/Subject'}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    get:
+      tags: [Platform]
+      operationId: listSchemasReferencingVersion
+      description: Resolves at most 32 reverse reference IDs to navigable subject/version bindings within one bounded request.
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/schemas/ids/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, minimum: 0}}
+    get:
+      tags: [Platform]
+      operationId: getSchemaByGlobalId
+      description: Returns the schema and every subject/version binding associated with the global Schema Registry ID.
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/subjects/{subject}/config:
+    parameters: [{$ref: '#/components/parameters/Subject'}]
+    get:
+      tags: [Platform]
+      operationId: getSchemaSubjectCompatibility
+      description: Returns the effective level and `inherited=true` when the subject has no override and uses the global policy.
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    put:
+      tags: [Platform]
+      operationId: updateSchemaSubjectCompatibility
+      description: Changes the subject override after preview and exact `SET COMPATIBILITY <subject> <level>` confirmation.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+    delete:
+      tags: [Platform]
+      operationId: inheritSchemaGlobalCompatibility
+      description: Removes the subject override and restores global inheritance after exact `INHERIT COMPATIBILITY <subject>` confirmation.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/config:
+    get:
+      tags: [Platform]
+      operationId: getSchemaGlobalCompatibility
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+    put:
+      tags: [Platform]
+      operationId: updateSchemaGlobalCompatibility
+      description: Changes the global policy after preview and exact `SET COMPATIBILITY GLOBAL <level>` confirmation.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {$ref: '#/components/requestBodies/JsonBody'}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}}
+  /api/v1/schema-registry/capabilities:
+    get:
+      tags: [Platform]
+      operationId: discoverSchemaRegistryCapabilities
+      description: Reports schema types and only those metadata, rule-set and normalization features explicitly advertised by the selected session cluster endpoint. Missing fields remain unsupported/unknown and are not inferred from a product version.
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/ksqldb/info:
+    get:
+      tags: [Platform]
+      operationId: getKSQLInfo
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/ksqldb/objects:
+    get:
+      tags: [Platform]
+      operationId: listKSQLObjects
+      parameters: [{$ref: '#/components/parameters/PageSize'}, {$ref: '#/components/parameters/PageToken'}, {$ref: '#/components/parameters/Filter'}, {$ref: '#/components/parameters/Fields'}, {$ref: '#/components/parameters/Timeout'}, {name: sort, in: query, schema: {type: string, enum: [name, kind, topic, status]}}, {$ref: '#/components/parameters/Order'}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/ksqldb/sources/{source}:
+    get:
+      tags: [Platform]
+      operationId: describeKSQLSource
+      parameters: [{name: source, in: path, required: true, schema: {type: string}}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/ksqldb/queries/{queryId}:
+    get:
+      tags: [Platform]
+      operationId: explainKSQLQuery
+      parameters: [{name: queryId, in: path, required: true, schema: {type: string}}]
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/ksqldb/queries/{queryId}/terminate:
+    post:
+      tags: [Platform]
+      operationId: terminateKSQLQuery
+      description: Terminates one persistent query after the exact `TERMINATE <queryId>` confirmation. Requires the independent ksqlDB terminate permission and a writable selected cluster.
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {name: queryId, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KSQLConfirmation'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '403': {$ref: '#/components/responses/APIError'}}
+  /api/v1/ksqldb/query:
+    get:
+      tags: [Platform]
+      operationId: runKSQLPullQuery
+      parameters:
+        - {name: source, in: query, required: true, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 50}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/ksqldb/pull-query:
+    post:
+      tags: [Platform]
+      operationId: runBoundedKSQLPullQuery
+      description: Runs exactly one SELECT without EMIT CHANGES. The server caps an existing LIMIT or adds one and enforces both row and response-byte limits.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KSQLQueryRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '403': {$ref: '#/components/responses/APIError'}}
+  /api/v1/ksqldb/push-query:
+    post:
+      tags: [Platform]
+      operationId: streamBoundedKSQLPushQuery
+      description: Streams one SELECT with EMIT CHANGES as SSE. Browser disconnect, Stop, row/byte limit and server timeout close the upstream ksqlDB request.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KSQLQueryRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/EventStream'}, '400': {$ref: '#/components/responses/APIError'}, '403': {$ref: '#/components/responses/APIError'}}
+  /api/v1/ksqldb/statements/preview:
+    post:
+      tags: [Platform]
+      operationId: previewKSQLStatement
+      description: Classifies one DDL/DML statement, reports affected objects and returns the exact confirmation without executing it.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KSQLStatementRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '403': {$ref: '#/components/responses/APIError'}}
+  /api/v1/ksqldb/statements:
+    post:
+      tags: [Platform]
+      operationId: executeKSQLStatement
+      description: Executes one classified DDL/DML statement after exact preview confirmation. Audit records class, verb and affected objects, never full SQL or results.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KSQLStatementRequest'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '403': {$ref: '#/components/responses/APIError'}}
+  /api/v1/platform/endpoints:
+    get:
+      tags: [Platform]
+      operationId: listPlatformEndpoints
+      description: Lists value-free endpoint metadata for the active session cluster. URLs and credential references are never returned.
+      parameters:
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [schema_registry, ksqldb, kafka_connect]}}
+      responses:
+        '200':
+          description: Session-scoped platform endpoint choices
+          content: {application/json: {schema: {$ref: '#/components/schemas/PlatformEndpointsResponse'}}}
+        '400': {$ref: '#/components/responses/APIError'}
+    post:
+      tags: [Platform]
+      operationId: createPlatformEndpoint
+      description: Creates an endpoint for the active session cluster. Optional Basic or Bearer credentials are write-only and never returned or audited.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformEndpointMutation'}}}}
+      responses:
+        '201': {description: Safe endpoint metadata, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformEndpoint'}}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '403': {$ref: '#/components/responses/APIError'}
+  /api/v1/platform/endpoints/{endpointId}:
+    parameters:
+      - {name: endpointId, in: path, required: true, schema: {type: string}}
+    put:
+      tags: [Platform]
+      operationId: updatePlatformEndpoint
+      description: Replaces endpoint metadata and preserves existing credentials unless credential replacement or clear_credential is explicitly requested.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformEndpointMutation'}}}}
+      responses:
+        '200': {description: Safe endpoint metadata, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformEndpoint'}}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/APIError'}
+    delete:
+      tags: [Platform]
+      operationId: deletePlatformEndpoint
+      description: Deletes an endpoint and its locally stored write-only credential in one audited transaction.
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '204': {$ref: '#/components/responses/NoContent'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/APIError'}
+  /api/v1/platform/endpoints/{endpointId}/select:
+    post:
+      tags: [Platform]
+      operationId: selectSessionPlatformEndpoint
+      description: Selects one enabled endpoint for the authenticated session and active cluster. Selection is audited and does not affect other sessions.
+      parameters:
+        - {$ref: '#/components/parameters/CSRF'}
+        - {name: endpointId, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false}}}}
+      responses:
+        '200': {description: Selected endpoint metadata, content: {application/json: {schema: {$ref: '#/components/schemas/PlatformEndpoint'}}}}
+        '404': {$ref: '#/components/responses/APIError'}
+  /api/v1/watch/metadata:
+    get:
+      tags: [Streams]
+      operationId: watchMetadata
+      parameters: [{$ref: '#/components/parameters/Once'}]
+      responses: {'200': {$ref: '#/components/responses/EventStream'}}
+  /api/v1/watch/audit:
+    get:
+      tags: [Streams]
+      operationId: watchAudit
+      parameters: [{$ref: '#/components/parameters/Once'}, {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}]
+      responses: {'200': {$ref: '#/components/responses/EventStream'}}
+  /api/v1/watch/operations:
+    get:
+      tags: [Streams]
+      operationId: watchOperations
+      parameters: [{$ref: '#/components/parameters/Once'}]
+      responses: {'200': {$ref: '#/components/responses/EventStream'}}
+  /api/v1/kafka-connect/connectors:
+    get:
+      tags: [Kafka Connect]
+      operationId: listKafkaConnectors
+      description: Returns a bounded status-only snapshot. Saved connector configuration and task traces are never returned; optional task log links are expanded from the selected endpoint's server-side template.
+      responses:
+        '200': {description: Bounded connector status snapshot., content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectorsResponse'}}}}
+    post:
+      tags: [Kafka Connect]
+      operationId: createKafkaConnector
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectConfigMutation'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/kafka-connect/connectors/draft/validate:
+    put:
+      tags: [Kafka Connect]
+      operationId: validateKafkaConnectorConfig
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectValidationInput'}}}}
+      responses:
+        '200':
+          description: Value-free plugin field definitions and validation errors
+          content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectValidation'}}}
+        '400': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/connectors/{connector}/config:
+    put:
+      tags: [Kafka Connect]
+      operationId: replaceKafkaConnectorConfig
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}, {name: connector, in: path, required: true, schema: {type: string}}]
+      description: Applies only a signed, unexpired preview. Omitted write-only values identified by that preview are merged on the server and never returned to the browser.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectConfigApply'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/kafka-connect/connectors/{connector}/topics:
+    get:
+      tags: [Kafka Connect]
+      operationId: getKafkaConnectorTopics
+      description: Returns a bounded list of Kafka topic names reported by the selected connector endpoint. Connector configuration and task traces are never returned.
+      parameters: [{name: connector, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Connector topic names, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectorTopicsResponse'}}}}
+        '409': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/connectors/{connector}/config/preview:
+    post:
+      tags: [Kafka Connect]
+      operationId: previewKafkaConnectorConfig
+      description: Compares key names, validates fields and identifies preserved write-only keys without returning any saved connector value.
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {name: connector, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectConfigPreviewRequest'}}}}
+      responses:
+        '200': {description: Signed five-minute configuration preview, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectConfigPreviewResponse'}}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '403': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/connectors/{connector}/actions:
+    post:
+      tags: [Kafka Connect]
+      operationId: controlKafkaConnector
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}, {name: connector, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectAction'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/kafka-connect/connectors/{connector}/tasks/{task}/restart:
+    post:
+      tags: [Kafka Connect]
+      operationId: restartKafkaConnectorTask
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}, {name: connector, in: path, required: true, schema: {type: string}}, {name: task, in: path, required: true, schema: {type: integer, minimum: 0}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectConfirmation'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/kafka-connect/connectors/{connector}/offsets:
+    get:
+      tags: [Kafka Connect]
+      operationId: getKafkaConnectorOffsets
+      parameters: [{name: connector, in: path, required: true, schema: {type: string}}]
+      description: Returns at most 500 connector offsets. Configuration and secret values are never returned.
+      responses:
+        '200': {description: Bounded connector offsets, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectOffsetsResponse'}}}}
+        '409': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/connectors/{connector}/offsets/preview:
+    post:
+      tags: [Kafka Connect]
+      operationId: previewKafkaConnectorOffsets
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {name: connector, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectOffsetPreviewRequest'}}}}
+      responses:
+        '200': {description: Signed five-minute offset preview bound to principal, cluster, endpoint and current offsets., content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectOffsetPreviewResponse'}}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/connectors/{connector}/offsets/apply:
+    post:
+      tags: [Kafka Connect]
+      operationId: applyKafkaConnectorOffsets
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}, {name: connector, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectOffsetApplyRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/JsonOK'}
+        '400': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/connectors/{connector}:
+    delete:
+      tags: [Kafka Connect]
+      operationId: deleteKafkaConnector
+      parameters: [{$ref: '#/components/parameters/CSRF'}, {$ref: '#/components/parameters/IdempotencyKey'}, {name: connector, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectConfirmation'}}}}
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}, '400': {$ref: '#/components/responses/APIError'}, '409': {$ref: '#/components/responses/APIError'}}
+  /api/v1/kafka-connect/plugins:
+    get:
+      tags: [Kafka Connect]
+      operationId: listKafkaConnectPlugins
+      responses: {'200': {$ref: '#/components/responses/JsonOK'}}
+  /api/v1/kafka-connect/worker:
+    get:
+      tags: [Kafka Connect]
+      operationId: getKafkaConnectWorker
+      description: Returns safe metadata and version-derived API capabilities for the session-selected Kafka Connect endpoint.
+      responses:
+        '200':
+          description: Kafka Connect worker metadata; endpoint URL and credentials are never returned.
+          content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectWorkerResponse'}}}
+  /api/v1/kafka-connect/catalog:
+    get:
+      tags: [Kafka Connect]
+      operationId: listKafkaConnectManagedPlugins
+      description: Bounded inventory of ZIP-installed components managed locally for the session-selected Kafka Connect worker. No external plugin catalog is queried.
+      parameters:
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/PageToken'}
+        - {$ref: '#/components/parameters/Filter'}
+        - {$ref: '#/components/parameters/Fields'}
+        - {$ref: '#/components/parameters/Timeout'}
+        - {$ref: '#/components/parameters/Sort'}
+        - {$ref: '#/components/parameters/Order'}
+      responses:
+        '200':
+          description: Locally managed plugin manifests for the selected worker, or a safe resource-local availability error.
+          content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectCatalogResponse'}}}
+        '400': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/catalog/{owner}/{plugin}:
+    get:
+      tags: [Kafka Connect]
+      operationId: getKafkaConnectManagedPlugin
+      parameters:
+        - {name: owner, in: path, required: true, schema: {type: string}}
+        - {name: plugin, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Installed component metadata for the session-selected Connect worker.
+          content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectCatalogDetailResponse'}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/catalog/{owner}/{plugin}/install/preview:
+    post:
+      tags: [Kafka Connect]
+      operationId: previewKafkaConnectPluginZIPInstall
+      description: Uploads, validates and stages one bounded Kafka Connect plugin ZIP from any vendor on the selected managed worker. The archive must contain JAR files.
+      parameters:
+        - {name: owner, in: path, required: true, schema: {type: string}}
+        - {name: plugin, in: path, required: true, schema: {type: string}}
+        - {name: version, in: query, required: true, schema: {type: string}}
+        - {$ref: '#/components/parameters/CSRF'}
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: {type: string, format: binary, maxLength: 536870912}
+      responses:
+        '200':
+          description: Principal-, cluster-, endpoint- and loaded-plugin-bound installation preview.
+          content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectPluginInstallPreviewResponse'}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/APIError'}
+        '413': {$ref: '#/components/responses/APIError'}
+        '502': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/catalog/{owner}/{plugin}/install/apply:
+    post:
+      tags: [Kafka Connect]
+      operationId: applyKafkaConnectPluginZIPInstall
+      description: Starts a durable managed install, worker restart and loaded-plugin reconciliation after exact confirmation.
+      parameters:
+        - {name: owner, in: path, required: true, schema: {type: string}}
+        - {name: plugin, in: path, required: true, schema: {type: string}}
+        - {$ref: '#/components/parameters/CSRF'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectPluginInstallApplyRequest'}}}
+      responses:
+        '202':
+          description: Durable installation operation accepted.
+          content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectPluginInstallApplyResponse'}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/catalog/{owner}/{plugin}/remove/preview:
+    post:
+      tags: [Kafka Connect]
+      operationId: previewKafkaConnectManagedPluginRemoval
+      description: Resolves an exact installed managed-component manifest and creates a principal-, cluster- and endpoint-bound removal preview.
+      parameters:
+        - {name: owner, in: path, required: true, schema: {type: string}}
+        - {name: plugin, in: path, required: true, schema: {type: string}}
+        - {$ref: '#/components/parameters/CSRF'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectPluginInstallPreviewRequest'}}}}
+      responses:
+        '200': {description: Exact managed removal preview., content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectPluginRemovePreviewResponse'}}}}
+        '403': {$ref: '#/components/responses/APIError'}
+        '404': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/APIError'}
+  /api/v1/kafka-connect/catalog/{owner}/{plugin}/remove/apply:
+    post:
+      tags: [Kafka Connect]
+      operationId: applyKafkaConnectManagedPluginRemoval
+      description: Starts durable removal, controlled worker restart and manifest/worker reconciliation after exact confirmation.
+      parameters:
+        - {name: owner, in: path, required: true, schema: {type: string}}
+        - {name: plugin, in: path, required: true, schema: {type: string}}
+        - {$ref: '#/components/parameters/CSRF'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectPluginInstallApplyRequest'}}}}
+      responses:
+        '202': {description: Durable removal operation accepted., content: {application/json: {schema: {$ref: '#/components/schemas/KafkaConnectPluginInstallApplyResponse'}}}}
+        '400': {$ref: '#/components/responses/APIError'}
+        '403': {$ref: '#/components/responses/APIError'}
+        '409': {$ref: '#/components/responses/APIError'}
+components:
+  securitySchemes:
+    rootSession:
+      type: apiKey
+      in: cookie
+      name: kafkamenu_root_session
+    oidcSession:
+      type: apiKey
+      in: cookie
+      name: kafkamenu_oidc_session
+  parameters:
+    CSRF:
+      name: X-KafkaMenu-CSRF
+      in: header
+      required: true
+      schema: {type: string}
+      description: Exact value of the signed kafkamenu_csrf cookie.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: {type: string, minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$'}
+      description: Required for apply/mutation requests; omitted for validate-only previews on combined endpoints.
+    PageSize: {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+    PageToken: {name: page_token, in: query, schema: {type: string}, description: Opaque token from next_page_token.}
+    Filter: {name: filter, in: query, schema: {type: string}}
+    Fields: {name: fields, in: query, schema: {type: string}, description: Comma-separated allowlisted response field mask; the mask is bound to page tokens.}
+    Timeout: {name: timeout_ms, in: query, schema: {type: integer, minimum: 100, maximum: 120000, default: 30000}, description: Backend list-operation deadline in milliseconds.}
+    Sort: {name: sort, in: query, schema: {type: string}}
+    Order: {name: order, in: query, schema: {type: string, enum: [asc, desc], default: asc}}
+    Once: {name: once, in: query, schema: {type: boolean, default: false}}
+    Topic: {name: topic, in: path, required: true, schema: {type: string}}
+    Group: {name: group, in: path, required: true, schema: {type: string}}
+    ClusterId: {name: clusterId, in: path, required: true, schema: {type: string}}
+    GroupId: {name: groupId, in: path, required: true, schema: {type: string}}
+    MaterialId: {name: materialId, in: path, required: true, schema: {type: string}}
+    Subject: {name: subject, in: path, required: true, schema: {type: string}}
+  requestBodies:
+    JsonBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/JsonObject'}
+  responses:
+    JsonOK:
+      description: Successful JSON response
+      content: {application/json: {schema: {$ref: '#/components/schemas/JsonObject'}}}
+    MessageRead:
+      description: Bounded message page with source bytes and optional Schema Registry metadata
+      content: {application/json: {schema: {$ref: '#/components/schemas/MessageReadResponse'}}}
+    DurableOperation:
+      description: Durable operation accepted or already known by idempotency key
+      content: {application/json: {schema: {$ref: '#/components/schemas/DurableOperation'}}}
+    APIError:
+      description: Stable API error
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+    NoContent: {description: Operation completed without a response body}
+    EventStream:
+      description: Server-sent event stream scoped to the authenticated session and active cluster
+      content: {text/event-stream: {schema: {type: string}}}
+  schemas:
+    PlatformEndpoint:
+      type: object
+      required: [id, kind, name, enabled, default, selected, request_timeout_ms, row_limit, byte_limit, health_status, credentials_configured, task_log_links_configured]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [schema_registry, ksqldb, kafka_connect]}
+        name: {type: string}
+        enabled: {type: boolean}
+        default: {type: boolean}
+        selected: {type: boolean}
+        request_timeout_ms: {type: integer, minimum: 100, maximum: 120000}
+        row_limit: {type: integer, minimum: 1, maximum: 500}
+        byte_limit: {type: integer, minimum: 1024, maximum: 33554432}
+        health_status: {type: string, enum: [unknown, online, offline]}
+        health_checked_at: {type: string, format: date-time}
+        last_error: {type: string, maxLength: 512}
+        credentials_configured: {type: boolean, description: Safe metadata flag; secret values and references are never returned.}
+        task_log_links_configured: {type: boolean, description: Safe flag indicating that the selected Kafka Connect endpoint can emit per-task log links. The template is not returned.}
+    PlatformEndpointsResponse:
+      type: object
+      required: [server_time, endpoints]
+      properties:
+        server_time: {type: string, format: date-time}
+        endpoints: {type: array, items: {$ref: '#/components/schemas/PlatformEndpoint'}}
+    PlatformEndpointMutation:
+      type: object
+      additionalProperties: false
+      required: [kind, name, url]
+      properties:
+        kind: {type: string, enum: [schema_registry, ksqldb, kafka_connect]}
+        name: {type: string, minLength: 1, maxLength: 120}
+        url: {type: string, format: uri, writeOnly: true, description: Absolute HTTP(S) URL without userinfo.}
+        enabled: {type: boolean, default: true}
+        default: {type: boolean, default: false}
+        request_timeout_ms: {type: integer, minimum: 100, maximum: 120000, default: 10000}
+        row_limit: {type: integer, minimum: 1, maximum: 500, default: 500}
+        byte_limit: {type: integer, minimum: 1024, maximum: 33554432, default: 33554432}
+        task_log_url_template: {type: string, maxLength: 2048, writeOnly: true, description: 'Optional Kafka Connect-only absolute HTTP(S) template containing both {connector} and {task}. Omit to preserve on update; send an empty string to remove.'}
+        clear_credential: {type: boolean, default: false, description: Explicitly deletes the saved local credential.}
+        credential: {$ref: '#/components/schemas/PlatformCredentialMutation'}
+    PlatformCredentialMutation:
+      type: object
+      additionalProperties: false
+      required: [auth_type]
+      writeOnly: true
+      properties:
+        auth_type: {type: string, enum: [basic, bearer]}
+        username: {type: string, maxLength: 512, writeOnly: true}
+        password: {type: string, maxLength: 16384, writeOnly: true}
+        bearer_token: {type: string, maxLength: 32768, writeOnly: true}
+    PlatformEndpointExport:
+      type: object
+      additionalProperties: false
+      required: [id, kind, name, url, enabled, default, request_timeout_ms, row_limit, byte_limit]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [schema_registry, ksqldb, kafka_connect]}
+        name: {type: string, minLength: 1, maxLength: 120}
+        url: {type: string, format: uri, description: Exported only with cluster.read_config; credentials and credential references are excluded.}
+        enabled: {type: boolean}
+        default: {type: boolean}
+        request_timeout_ms: {type: integer, minimum: 100, maximum: 120000}
+        row_limit: {type: integer, minimum: 1, maximum: 500}
+        byte_limit: {type: integer, minimum: 1024, maximum: 33554432}
+        task_log_url_template: {type: string, maxLength: 2048, description: 'Optional Kafka Connect-only task log link template containing {connector} and {task}; exported only with cluster.read_config.'}
+    KafkaConnectTaskStatus:
+      type: object
+      required: [id, state, worker, failed]
+      properties:
+        id: {type: integer, minimum: 0}
+        state: {type: string}
+        worker: {type: string}
+        failed: {type: boolean, description: Safe failure marker derived from task state; raw task traces are never returned.}
+        log_url: {type: string, format: uri, description: Expanded non-secret external log link; omitted when the selected endpoint has no template.}
+    KafkaConnectConnector:
+      type: object
+      required: [name, type, state, worker, tasks, lifecycle, failed_task_count]
+      properties:
+        name: {type: string}
+        type: {type: string}
+        state: {type: string}
+        worker: {type: string}
+        endpoint_id: {type: string}
+        endpoint_name: {type: string}
+        tasks: {type: array, items: {$ref: '#/components/schemas/KafkaConnectTaskStatus'}}
+        lifecycle: {type: string, enum: [healthy, degraded, failed, paused, stopped, transitioning, unavailable, unknown]}
+        failed_task_count: {type: integer, minimum: 0}
+    KafkaConnectorsResponse:
+      type: object
+      required: [server_time, connectors, total]
+      properties:
+        server_time: {type: string, format: date-time}
+        connectors: {type: array, items: {$ref: '#/components/schemas/KafkaConnectConnector'}}
+        endpoint_id: {type: string}
+        endpoint_name: {type: string}
+        total: {type: integer, minimum: 0}
+        next_page_token: {type: string}
+        truncated: {type: boolean}
+        error_message: {type: string}
+    KafkaConnectorTopicsResponse:
+      type: object
+      required: [server_time, connector, topics, total]
+      properties:
+        server_time: {type: string, format: date-time}
+        connector: {type: string}
+        topics: {type: array, maxItems: 1000, items: {type: string}}
+        total: {type: integer, minimum: 0, maximum: 1000}
+    KafkaConnectConfirmation:
+      type: object
+      required: [confirmation]
+      properties:
+        confirmation: {type: string, description: Must exactly equal the connector name.}
+    KafkaConnectConfigMutation:
+      allOf:
+        - {$ref: '#/components/schemas/KafkaConnectConfirmation'}
+        - type: object
+          required: [config]
+          properties:
+            name: {type: string}
+            config: {type: object, additionalProperties: {type: string}, writeOnly: true, description: Complete write-only connector configuration.}
+    KafkaConnectConfigPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [config]
+      properties:
+        config: {type: object, maxProperties: 1000, additionalProperties: {type: string, maxLength: 1048576}, writeOnly: true}
+    KafkaConnectConfigApply:
+      allOf:
+        - {$ref: '#/components/schemas/KafkaConnectConfirmation'}
+        - type: object
+          required: [config, preview_token]
+          properties:
+            config: {type: object, maxProperties: 1000, additionalProperties: {type: string, maxLength: 1048576}, writeOnly: true}
+            preview_token: {type: string}
+    KafkaConnectConfigDiff:
+      type: object
+      required: [added, changed, removed, preserved_secret_keys, unchanged_count]
+      properties:
+        added: {type: array, items: {type: string}}
+        changed: {type: array, items: {type: string}}
+        removed: {type: array, items: {type: string}}
+        preserved_secret_keys: {type: array, items: {type: string}, description: Key names only; values never leave the server.}
+        unchanged_count: {type: integer, minimum: 0}
+    KafkaConnectConfigPreviewResponse:
+      type: object
+      required: [server_time, connector, diff, validation, confirmation, preview_token, expires_at, can_apply]
+      properties:
+        server_time: {type: string, format: date-time}
+        connector: {type: string}
+        diff: {$ref: '#/components/schemas/KafkaConnectConfigDiff'}
+        validation: {$ref: '#/components/schemas/KafkaConnectValidation'}
+        confirmation: {type: string}
+        preview_token: {type: string}
+        expires_at: {type: string, format: date-time}
+        can_apply: {type: boolean}
+    KafkaConnectValidationInput:
+      type: object
+      required: [plugin_class, config]
+      properties:
+        plugin_class: {type: string}
+        config: {type: object, additionalProperties: {type: string}, writeOnly: true}
+    KafkaConnectConfigDefinition:
+      type: object
+      required: [name, type, required, importance]
+      properties:
+        name: {type: string}
+        type: {type: string}
+        required: {type: boolean}
+        importance: {type: string}
+        display_name: {type: string}
+        documentation: {type: string}
+        group: {type: string}
+        order: {type: integer}
+        width: {type: string}
+    KafkaConnectValidation:
+      type: object
+      required: [name, error_count, errors, definitions]
+      properties:
+        name: {type: string}
+        error_count: {type: integer, minimum: 0}
+        errors: {type: object, additionalProperties: {type: array, items: {type: string}}}
+        definitions: {type: array, items: {$ref: '#/components/schemas/KafkaConnectConfigDefinition'}}
+    KafkaConnectAction:
+      allOf:
+        - {$ref: '#/components/schemas/KafkaConnectConfirmation'}
+        - type: object
+          required: [action]
+          properties:
+            action: {type: string, enum: [pause, resume, stop, restart]}
+            include_tasks: {type: boolean}
+            only_failed: {type: boolean}
+    KafkaConnectOffsetField:
+      type: object
+      additionalProperties: false
+      required: [name, type, value]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 256}
+        type: {type: string, enum: [string, number, boolean, null, json]}
+        value: {type: string, maxLength: 65536, description: Exact text representation; numbers are strings to preserve values larger than JavaScript safe integers.}
+    KafkaConnectOffset:
+      type: object
+      additionalProperties: false
+      required: [partition, offset]
+      properties:
+        partition: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/KafkaConnectOffsetField'}}
+        offset: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/KafkaConnectOffsetField'}}
+    KafkaConnectOffsetsResponse:
+      type: object
+      required: [server_time, connector, offsets, total]
+      properties:
+        server_time: {type: string, format: date-time}
+        connector: {type: string}
+        endpoint_id: {type: string}
+        endpoint_name: {type: string}
+        offsets: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/KafkaConnectOffset'}}
+        total: {type: integer, minimum: 0}
+        truncated: {type: boolean}
+    KafkaConnectOffsetPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {type: string, enum: [alter, reset]}
+        offsets: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/KafkaConnectOffset'}}
+    KafkaConnectOffsetPreviewResponse:
+      type: object
+      required: [server_time, connector, action, current, current_total, requested, confirmation, preview_token, expires_at]
+      properties:
+        server_time: {type: string, format: date-time}
+        connector: {type: string}
+        action: {type: string, enum: [alter, reset]}
+        current: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/KafkaConnectOffset'}}
+        current_total: {type: integer, minimum: 0}
+        requested: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/KafkaConnectOffset'}}
+        confirmation: {type: string}
+        preview_token: {type: string}
+        expires_at: {type: string, format: date-time}
+    KafkaConnectOffsetApplyRequest:
+      type: object
+      additionalProperties: false
+      required: [preview_token, confirmation]
+      properties:
+        preview_token: {type: string}
+        confirmation: {type: string}
+        offsets: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/KafkaConnectOffset'}}
+    KafkaConnectWorkerInfo:
+      type: object
+      required: [version, commit, kafka_cluster_id]
+      properties:
+        version: {type: string}
+        commit: {type: string}
+        kafka_cluster_id: {type: string}
+    KafkaConnectWorkerCapabilities:
+      type: object
+      required: [connector_plugins, config_validation, connector_topics, connector_offsets, stop_connector, source]
+      properties:
+        connector_plugins: {$ref: '#/components/schemas/KafkaConnectCapabilityState'}
+        config_validation: {$ref: '#/components/schemas/KafkaConnectCapabilityState'}
+        connector_topics: {$ref: '#/components/schemas/KafkaConnectCapabilityState'}
+        connector_offsets: {$ref: '#/components/schemas/KafkaConnectCapabilityState'}
+        stop_connector: {$ref: '#/components/schemas/KafkaConnectCapabilityState'}
+        source: {type: string, enum: [worker_version, worker_version_unknown]}
+    KafkaConnectCapabilityState:
+      type: string
+      enum: [supported, unsupported, unknown]
+    KafkaConnectWorkerResponse:
+      type: object
+      required: [server_time, endpoint_state, capabilities]
+      properties:
+        server_time: {type: string, format: date-time}
+        endpoint_id: {type: string}
+        endpoint_name: {type: string}
+        endpoint_state: {type: string, enum: [unknown, online, offline]}
+        info: {$ref: '#/components/schemas/KafkaConnectWorkerInfo'}
+        capabilities: {$ref: '#/components/schemas/KafkaConnectWorkerCapabilities'}
+        error_message: {type: string}
+    KafkaConnectManagedPlugin:
+      type: object
+      required: [owner, name, version, title, install_coordinate, installed, installed_version]
+      properties:
+        owner: {type: string}
+        name: {type: string}
+        version: {type: string}
+        title: {type: string}
+        install_coordinate: {type: string, description: Operator-supplied owner/name:version coordinate; it contains no credential.}
+        installed: {type: boolean, description: True when this component has a verified locally managed manifest on the session-selected worker.}
+        installed_version: {type: string, description: Exact version from the installed managed manifest.}
+    KafkaConnectManagedPluginVersion:
+      type: object
+      required: [version]
+      properties:
+        version: {type: string}
+    KafkaConnectCatalogResponse:
+      type: object
+      required: [server_time, plugins, total]
+      properties:
+        server_time: {type: string, format: date-time}
+        plugins: {type: array, items: {$ref: '#/components/schemas/KafkaConnectManagedPlugin'}}
+        total: {type: integer, minimum: 0}
+        next_page_token: {type: string}
+        error_message: {type: string}
+    KafkaConnectCatalogDetailResponse:
+      type: object
+      required: [server_time, versions, compatibility, compatibility_explanation]
+      properties:
+        server_time: {type: string, format: date-time}
+        plugin: {$ref: '#/components/schemas/KafkaConnectManagedPlugin'}
+        versions: {type: array, items: {$ref: '#/components/schemas/KafkaConnectManagedPluginVersion'}}
+        worker_version: {type: string}
+        compatibility: {type: string, enum: [installed]}
+        compatibility_explanation: {type: string}
+        error_message: {type: string}
+    KafkaConnectPluginInstallPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: string, minLength: 1, maxLength: 80}
+    KafkaConnectPluginInstallApplyRequest:
+      type: object
+      additionalProperties: false
+      required: [version, preview_token, confirmation]
+      properties:
+        version: {type: string, minLength: 1, maxLength: 80}
+        preview_token: {type: string, minLength: 1, maxLength: 16384, writeOnly: true}
+        confirmation: {type: string, minLength: 1, maxLength: 512}
+    KafkaConnectPluginInstallPreviewResponse:
+      type: object
+      required: [server_time, plugin, version, coordinate, installed_plugin_count, confirmation, preview_token, expires_at, restart_required, verification]
+      properties:
+        server_time: {type: string, format: date-time}
+        plugin: {$ref: '#/components/schemas/KafkaConnectManagedPlugin'}
+        version: {type: string}
+        coordinate: {type: string, description: Exact operator-supplied owner/name:version coordinate, optionally verified against a vendor manifest.}
+        endpoint_id: {type: string}
+        installed_plugin_count: {type: integer, minimum: 0}
+        archive_size_bytes: {type: integer, minimum: 1, maximum: 536870912}
+        confirmation: {type: string}
+        preview_token: {type: string, writeOnly: true}
+        expires_at: {type: string, format: date-time}
+        restart_required: {type: boolean}
+        verification: {type: string, enum: [worker_plugin_list_after_restart]}
+    KafkaConnectPluginInstallApplyResponse:
+      type: object
+      required: [success, created, operation_id, status]
+      properties:
+        success: {type: boolean}
+        created: {type: boolean}
+        operation_id: {type: string}
+        status: {type: string, enum: [running]}
+    KafkaConnectPluginRemovePreviewResponse:
+      type: object
+      required: [server_time, owner, plugin, version, coordinate, confirmation, preview_token, expires_at, restart_required, verification]
+      properties:
+        server_time: {type: string, format: date-time}
+        owner: {type: string}
+        plugin: {type: string}
+        version: {type: string}
+        coordinate: {type: string}
+        confirmation: {type: string}
+        preview_token: {type: string, writeOnly: true}
+        expires_at: {type: string, format: date-time}
+        restart_required: {type: boolean}
+        verification: {type: string, enum: [managed_manifest_absent_and_worker_healthy_after_restart]}
+    JsonObject:
+      type: object
+      additionalProperties: true
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string, example: unsupported_by_cluster}
+            message: {type: string}
+    RootLogin:
+      type: object
+      required: [password]
+      properties:
+        password: {type: string, format: password, writeOnly: true}
+    RootPasswordRotation:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string, format: password, writeOnly: true}
+        new_password: {type: string, format: password, writeOnly: true, minLength: 12}
+    DurableOperation:
+      type: object
+      properties:
+        server_time: {type: string, format: date-time}
+        created: {type: boolean}
+        operation:
+          type: object
+          properties:
+            id: {type: string}
+            operation: {type: string}
+            status: {type: string, enum: [requested, running, submitted, succeeded, failed, partial, outcome_unknown, reconciled, cancelled]}
+            cluster_id: {type: string}
+            error_message: {type: string}
+    ClusterInput:
+      type: object
+      required: [id, name, bootstrap_servers, kafka_version]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        bootstrap_servers: {type: array, minItems: 1, items: {type: string}}
+        kafka_version: {type: string, minLength: 1, description: Explicit Kafka protocol compatibility version supported by the bundled Sarama release; auto/default are forbidden.}
+        tls_enabled: {type: boolean}
+        tls_server_name: {type: string}
+        tls_min_version: {type: string, enum: ['1.2', '1.3']}
+        sasl_mechanism: {type: string, enum: ['', PLAIN, SCRAM-SHA-256, SCRAM-SHA-512, OAUTHBEARER, GSSAPI]}
+        platform_endpoints:
+          type: array
+          description: Normalized Schema Registry, ksqlDB and Kafka Connect endpoint records used by import/export. Credentials are never exported.
+          items: {$ref: '#/components/schemas/PlatformEndpointExport'}
+        readonly: {type: boolean}
+        enabled: {type: boolean}
+        tls_materials:
+          type: object
+          properties:
+            ca_ref: {type: string}
+            client_cert_ref: {type: string}
+            client_key_ref: {type: string}
+        sasl_credentials: {$ref: '#/components/schemas/KafkaCredentials'}
+    KafkaCredentials:
+      type: object
+      writeOnly: true
+      properties:
+        username: {type: string, writeOnly: true}
+        password: {type: string, format: password, writeOnly: true}
+        oauth_token_url: {type: string, format: uri, writeOnly: true}
+        oauth_client_id: {type: string, writeOnly: true}
+        oauth_client_secret: {type: string, format: password, writeOnly: true}
+    MaterialInput:
+      type: object
+      required: [id, kind, material_base64]
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        material_base64: {type: string, format: byte, writeOnly: true}
+    MaterialReplacement:
+      type: object
+      required: [material_base64]
+      properties:
+        material_base64: {type: string, format: byte, writeOnly: true}
+    SCRAMMutation:
+      type: object
+      required: [user, mechanism, iterations, password_base64]
+      properties:
+        user: {type: string}
+        mechanism: {type: string, enum: [SCRAM-SHA-256, SCRAM-SHA-512]}
+        iterations: {type: integer, format: int32, minimum: 4096}
+        password_base64: {type: string, format: byte, writeOnly: true}
+    MessageSchemaVersion:
+      type: object
+      required: [subject, version]
+      properties:
+        subject: {type: string}
+        version: {type: integer, minimum: 1}
+    MessageRow:
+      type: object
+      required: [topic, partition, offset, timestamp, timestamp_type, compression, key_present, value_present, key_size, value_size, key_encoding_hint, value_encoding_hint, truncated]
+      properties:
+        topic: {type: string}
+        partition: {type: integer, format: int32}
+        offset: {type: integer, format: int64}
+        timestamp: {type: string, format: date-time}
+        timestamp_type: {type: string}
+        compression: {type: string}
+        key_present: {type: boolean}
+        value_present: {type: boolean}
+        key_size: {type: integer, minimum: 0}
+        value_size: {type: integer, minimum: 0}
+        key_base64: {type: string, format: byte}
+        value_base64: {type: string, format: byte}
+        key_text: {type: string, description: Decoded or server-masked key representation.}
+        value_text: {type: string, description: Decoded or server-masked value representation.}
+        key_masked: {type: boolean, description: The returned key is a masked representation and original bytes are omitted.}
+        value_masked: {type: boolean, description: The returned value is a masked representation and original bytes are omitted.}
+        key_encoding_hint: {type: string}
+        value_encoding_hint: {type: string}
+        key_schema_id: {type: integer, minimum: 0}
+        value_schema_id: {type: integer, minimum: 0}
+        key_schema_type: {type: string, enum: [AVRO, JSON, PROTOBUF]}
+        value_schema_type: {type: string, enum: [AVRO, JSON, PROTOBUF]}
+        key_schema_versions: {type: array, items: {$ref: '#/components/schemas/MessageSchemaVersion'}}
+        value_schema_versions: {type: array, items: {$ref: '#/components/schemas/MessageSchemaVersion'}}
+        key_schema_lookup_error: {type: string}
+        value_schema_lookup_error: {type: string}
+        headers: {type: array, items: {$ref: '#/components/schemas/JsonObject'}}
+        truncated: {type: boolean}
+    MessageReadResponse:
+      type: object
+      required: [server_time, messages, total]
+      properties:
+        server_time: {type: string, format: date-time}
+        error_message: {type: string}
+        messages: {type: array, items: {$ref: '#/components/schemas/MessageRow'}}
+        total: {type: integer, minimum: 0}
+    MessageMaskingRule:
+      type: object
+      required: [topic_pattern, json_paths]
+      properties:
+        description: {type: string}
+        topic_pattern: {type: string, maxLength: 512}
+        json_paths: {type: array, maxItems: 100, items: {type: string}}
+    MessageMaskingConfig:
+      type: object
+      required: [mode, replacement, rules]
+      properties:
+        mode: {type: string, enum: [none, json_show_by_default, json_mask_by_default]}
+        replacement: {type: string, maxLength: 256}
+        rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/MessageMaskingRule'}}
+    MessageMaskingResponse:
+      type: object
+      required: [server_time, config, confirmation]
+      properties:
+        server_time: {type: string, format: date-time}
+        config: {$ref: '#/components/schemas/MessageMaskingConfig'}
+        confirmation: {type: string, enum: [UPDATE MESSAGE MASKING]}
+    MessageMaskingUpdate:
+      type: object
+      required: [config, confirmation]
+      properties:
+        config: {$ref: '#/components/schemas/MessageMaskingConfig'}
+        confirmation: {type: string, enum: [UPDATE MESSAGE MASKING]}
+    ProduceMessage:
+      type: object
+      required: [topic]
+      properties:
+        topic: {type: string}
+        partition: {type: integer, format: int32}
+        key_base64: {type: string, format: byte, writeOnly: true}
+        value_base64: {type: string, format: byte, writeOnly: true}
+        timestamp: {type: string, format: date-time}
+        headers:
+          type: array
+          writeOnly: true
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: {type: string}
+              value_base64: {type: string, format: byte, writeOnly: true}
+    ProduceSchemaSelection:
+      type: object
+      required: [subject, version]
+      properties:
+        subject: {type: string, minLength: 1}
+        version: {type: integer, minimum: 1}
+    ProducePreviewRequest:
+      type: object
+      required: [messages]
+      properties:
+        messages: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/ProduceMessage'}}
+        key_schema: {$ref: '#/components/schemas/ProduceSchemaSelection'}
+        value_schema: {$ref: '#/components/schemas/ProduceSchemaSelection'}
+    ProducePreviewRecord:
+      type: object
+      required: [topic, key_bytes, value_bytes, header_count]
+      properties:
+        topic: {type: string}
+        partition: {type: integer, format: int32}
+        key_bytes: {type: integer, minimum: 0}
+        value_bytes: {type: integer, minimum: 0}
+        header_count: {type: integer, minimum: 0}
+        key_schema_id: {type: integer, minimum: 1}
+        value_schema_id: {type: integer, minimum: 1}
+    ProducePreviewResponse:
+      type: object
+      required: [messages, records]
+      properties:
+        messages: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ProduceMessage'}}
+        records: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ProducePreviewRecord'}}
+    KSQLQueryRequest:
+      type: object
+      required: [sql, row_limit, byte_limit]
+      additionalProperties: false
+      properties:
+        sql: {type: string, minLength: 1, maxLength: 1048576}
+        row_limit: {type: integer, minimum: 1, maximum: 500}
+        byte_limit: {type: integer, minimum: 1024, maximum: 33554432}
+    KSQLStatementRequest:
+      type: object
+      required: [sql, confirmation]
+      additionalProperties: false
+      properties:
+        sql: {type: string, minLength: 1, maxLength: 1048576}
+        confirmation: {type: string, maxLength: 256}
+    KSQLConfirmation:
+      type: object
+      required: [confirmation]
+      additionalProperties: false
+      properties:
+        confirmation: {type: string, maxLength: 256}

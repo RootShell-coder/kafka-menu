@@ -1,0 +1,46 @@
+#topic-mutation-dialog { width: min(940px, calc(100vw - 32px)); }
+
+#topic-config-set-field small {
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.topic-config-overrides .form-note { margin: 0 0 8px; }
+
+#topic-config-override-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 12px;
+}
+
+#topic-config-override-list label {
+  display: flex;
+  grid-template-columns: none;
+  align-items: start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+#topic-config-override-list input { width: auto; margin-top: 2px; }
+#topic-config-override-list code { color: var(--text); }
+
+.topic-config-diff {
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 10px 12px;
+  background: var(--surface-strong, #111518);
+}
+
+.topic-config-diff h3 { margin: 0 0 8px; font-size: 0.95rem; }
+.topic-config-diff dl { margin: 0; }
+.topic-config-diff dd { overflow-wrap: anywhere; }
+.topic-config-diff .diff-add { color: var(--success, #75d99c); }
+.topic-config-diff .diff-change { color: var(--warning, #e8bf65); }
+.topic-config-diff .diff-remove { color: var(--danger-text, #f2a0a0); }
+
+@media (max-width: 680px) {
+  #topic-config-override-list { grid-template-columns: 1fr; }
+}

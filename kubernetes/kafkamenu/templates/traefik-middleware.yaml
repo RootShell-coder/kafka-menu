@@ -1,0 +1,23 @@
+{{- if .Values.traefikMiddleware.enabled }}
+apiVersion: {{ .Values.traefikMiddleware.apiVersion }}
+kind: Middleware
+metadata:
+  name: {{ include "kafkamenu.fullname" . }}-security-headers
+  labels:
+    {{- include "kafkamenu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingress
+spec:
+  headers:
+    {{- toYaml .Values.traefikMiddleware.headers | nindent 4 }}
+---
+apiVersion: {{ .Values.traefikMiddleware.apiVersion }}
+kind: Middleware
+metadata:
+  name: {{ include "kafkamenu.fullname" . }}-buffering
+  labels:
+    {{- include "kafkamenu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingress
+spec:
+  buffering:
+    {{- toYaml .Values.traefikMiddleware.buffering | nindent 4 }}
+{{- end }}

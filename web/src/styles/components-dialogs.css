@@ -1,0 +1,404 @@
+/* Shared modal surface. Keep every workflow visually and behaviorally aligned. */
+dialog {
+  overflow: hidden;
+  box-shadow: 0 18px 56px rgb(0 0 0 / 0.58);
+}
+
+dialog[open] {
+  animation: dialog-enter 120ms ease-out;
+}
+
+dialog > form {
+  max-height: calc(100dvh - 34px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+dialog h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+}
+
+dialog > form > h2,
+dialog > form > header {
+  position: sticky;
+  top: -18px;
+  z-index: 3;
+  width: auto;
+  max-width: none;
+  margin: -18px -18px 4px;
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+dialog > form > header h2 {
+  position: static;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: none;
+}
+
+dialog > form > header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+dialog label {
+  min-width: 0;
+  color: #d6dde0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+dialog input,
+dialog select,
+dialog textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #0f1315;
+  color: var(--text);
+  font-weight: 400;
+}
+
+dialog textarea {
+  line-height: 1.4;
+}
+
+dialog input:hover:not(:disabled),
+dialog select:hover:not(:disabled),
+dialog textarea:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+dialog input:disabled,
+dialog input[readonly],
+dialog select:disabled,
+dialog textarea:disabled {
+  background: #171b1e;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+dialog input[type="checkbox"],
+dialog input[type="radio"] {
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+}
+
+dialog fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgb(13 16 18 / 0.42);
+}
+
+dialog legend {
+  padding: 0 6px;
+  color: #cbd3d7;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+dialog button {
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+dialog button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+dialog button[type="submit"] {
+  border-color: #39717a;
+  background: var(--accent-soft);
+  color: #e7fbfc;
+}
+
+dialog button.danger,
+dialog button[type="submit"].danger {
+  border-color: #713b3e;
+  background: var(--danger-soft);
+  color: #f4d6d7;
+}
+
+dialog button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+dialog .details-list.compact {
+  margin: 2px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #111518;
+}
+
+dialog .preview-list:not(:empty) {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #111518;
+}
+
+dialog .dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+dialog > form > .dialog-actions {
+  position: sticky;
+  bottom: -18px;
+  z-index: 3;
+  width: auto;
+  max-width: none;
+  margin: 2px -18px -18px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1740px) {
+  .details-close,
+  .details-toggle {
+    display: inline-grid;
+  }
+}
+
+@media (max-width: 1100px) {
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .menu-toggle,
+  .sidebar-close {
+    display: inline-grid;
+  }
+
+  .context-line {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .cluster-context {
+    width: 100%;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, minmax(120px, 1fr));
+  }
+
+  .action-spacer {
+    display: none;
+  }
+
+  .details-toggle {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .connect-field-grid,
+  .connect-property-row,
+  .role-permission-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .identity {
+    width: 100%;
+    min-width: 0;
+    padding-left: 44px;
+    text-align: left;
+  }
+
+  .identity-actions {
+    justify-content: flex-start;
+  }
+
+  .cluster-context {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .context-bootstrap {
+    grid-column: 1 / -1;
+  }
+
+  .action-bar {
+    overflow: hidden;
+  }
+
+  .screen-actions {
+    flex: 1 1 auto;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+
+  .screen-actions .action-button {
+    flex: 0 0 auto;
+  }
+
+  .action-button {
+    white-space: nowrap;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric {
+    min-height: 70px;
+  }
+
+  .table-toolbar {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .table-toolbar input,
+  .resource-select {
+    width: 100%;
+  }
+
+  .table-pagination {
+    width: 100%;
+    margin-left: 0;
+  }
+
+
+  .editor-grid,
+  .capability-scope-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acl-binding-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+
+  dialog {
+    width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px);
+  }
+
+  dialog > form {
+    max-height: calc(100dvh - 18px);
+    padding: 14px !important;
+  }
+
+  dialog > form > h2,
+  dialog > form > header {
+    top: -14px;
+    width: auto;
+    margin: -14px -14px 2px;
+    padding: 14px;
+  }
+
+  dialog > form > header h2 {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    transform: none;
+  }
+
+  dialog > form > .dialog-actions {
+    bottom: -14px;
+    width: auto;
+    margin: 2px -14px -14px;
+    padding: 10px 14px;
+  }
+
+  dialog .dialog-actions button {
+    flex: 1 1 auto;
+  }
+
+  .status-bar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  #status-text,
+  #server-time {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.confirmation-required {
+  display: block;
+  margin: 6px 0;
+  color: var(--text-strong);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 600;
+}
+
+.reassignment-progress {
+  display: grid;
+  grid-template-columns: minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.reassignment-progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+
+.reassignment-progress span {
+  color: var(--text-muted);
+  white-space: nowrap;
+}

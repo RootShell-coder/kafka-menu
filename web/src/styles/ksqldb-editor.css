@@ -1,0 +1,59 @@
+.ksql-editor-dialog { width: min(1250px, calc(100vw - 32px)); }
+.ksql-editor-form header p { margin: 4px 0 0; color: var(--muted); }
+.ksql-tabs { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.ksql-tabs [data-tabs] { display: flex; min-width: 0; gap: 4px; overflow-x: auto; }
+.ksql-tab { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.ksql-tab.active { border-color: var(--accent); background: var(--selected); }
+.ksql-tab > button { border: 0; border-radius: 0; }
+.ksql-tab-close, .ksql-tab-rename-button { width: 30px; padding-inline: 6px; color: var(--muted); }
+.ksql-tab-rename { width: 180px; border: 0; }
+.ksql-tabs > [data-new] { flex: 0 0 36px; }
+.ksql-editor-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ksql-editor-toolbar [data-position] { margin-left: auto; color: var(--muted); font: 12px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.ksql-run-toolbar { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; padding: 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); }
+.ksql-run-toolbar label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.ksql-run-toolbar input, .ksql-run-toolbar select { min-height: 32px; }
+.ksql-run-toolbar input { width: 92px; }
+.ksql-run-toolbar .ksql-history-opt-in { display: flex; align-items: center; flex-direction: row; max-width: 220px; }
+.ksql-run-toolbar .ksql-history-opt-in input { width: auto; }
+.ksql-code-editor { display: grid; grid-template-columns: 52px minmax(0, 1fr); min-height: 430px; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: #0d1215; }
+.ksql-line-numbers, .ksql-code-layer pre, .ksql-code-layer textarea { box-sizing: border-box; margin: 0; padding: 16px; border: 0; font: 14px/1.55 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; tab-size: 2; white-space: pre; }
+.ksql-line-numbers { padding-inline: 8px 12px; overflow: hidden; text-align: right; color: #667680; background: #10171b; border-right: 1px solid var(--border); user-select: none; }
+.ksql-code-layer { position: relative; min-width: 0; }
+.ksql-code-layer pre, .ksql-code-layer textarea { position: absolute; inset: 0; width: 100%; height: 100%; overflow: auto; }
+.ksql-code-layer pre { pointer-events: none; color: #d4dde2; }
+.ksql-code-layer textarea { resize: none; background: transparent; color: transparent; caret-color: #f4f8fa; -webkit-text-fill-color: transparent; }
+.ksql-code-layer textarea::selection { background: rgba(76, 178, 190, .35); }
+.sql-keyword { color: #65c9d3; font-weight: 650; }
+.sql-string { color: #d7ba7d; }
+.sql-number { color: #b5cea8; }
+.sql-comment { color: #6a9955; font-style: italic; }
+.sql-identifier { color: #c586c0; }
+.ksql-results { min-height: 100px; max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: #0d1215; }
+.ksql-results > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 9px 12px; border-bottom: 1px solid var(--border); background: var(--surface-raised); }
+.ksql-results [data-result-summary] { color: var(--muted); }
+.ksql-result-tools { display: flex; flex-wrap: wrap; gap: 5px; margin-left: auto; }
+.ksql-result-tools button { min-height: 30px; padding: 4px 9px; }
+.ksql-result-grid { max-width: 100%; overflow: auto; }
+.ksql-result-grid table { width: 100%; border-collapse: collapse; }
+.ksql-result-grid th, .ksql-result-grid td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.ksql-result-json { box-sizing: border-box; width: 100%; margin: 0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
+.ksql-stream-row, .ksql-stream-header { margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ksql-stream-header { color: var(--muted); }
+.ksql-confirmation { display: grid; gap: 8px; padding: 12px; border-top: 1px solid var(--danger); background: rgba(208, 98, 98, .08); }
+.ksql-confirmation p { margin: 0; }
+.ksql-confirmation label { display: grid; gap: 5px; }
+.ksql-confirmation input { width: 100%; }
+.ksql-confirmation button { justify-self: end; }
+.ksql-editor-actions [data-workspace-status] { margin-right: auto; color: var(--muted); }
+.ksql-create-wizard-dialog { width: min(920px, calc(100vw - 32px)); }
+.ksql-create-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.ksql-create-grid label { display: grid; gap: 5px; color: var(--muted); }
+.ksql-create-grid label > span { font-size: 11px; }
+.ksql-create-grid .wide { grid-column: 1 / -1; }
+.ksql-create-grid input, .ksql-create-grid select, .ksql-create-grid textarea { width: 100%; }
+.ksql-create-preview { display: grid; gap: 7px; }
+.ksql-create-preview pre { min-height: 150px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 5px; background: #0d1215; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.ksql-create-preview [data-validation] { min-height: 18px; margin: 0; color: var(--danger-text); }
+@media (max-width: 700px) { .ksql-code-editor { grid-template-columns: 42px minmax(0, 1fr); min-height: 55vh; } .ksql-tabs { flex-wrap: wrap; } .ksql-tabs [data-tabs] { width: 100%; } }
+@media (max-width: 640px) { .ksql-create-grid { grid-template-columns: minmax(0, 1fr); } .ksql-create-grid .wide { grid-column: auto; } }

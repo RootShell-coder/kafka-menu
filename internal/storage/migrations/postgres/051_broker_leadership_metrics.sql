@@ -1,0 +1,5 @@
+ALTER TABLE cluster_broker_topology
+    ADD COLUMN IF NOT EXISTS leadership_available BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS leader_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS preferred_leader_count INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS leadership_checked_at TIMESTAMPTZ;

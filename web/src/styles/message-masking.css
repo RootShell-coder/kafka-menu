@@ -1,0 +1,31 @@
+.editor-dialog.message-masking-dialog { width: min(900px, calc(100vw - 32px)); }
+
+.message-masking-form { width: 100%; }
+
+.masking-rules-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.message-masking-rules { display: grid; gap: 0.65rem; }
+
+.message-masking-rule {
+  display: grid;
+  grid-template-columns: minmax(10rem, 0.8fr) minmax(14rem, 1fr) minmax(16rem, 1.4fr) auto;
+  gap: 0.6rem;
+  align-items: end;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+}
+
+.message-masking-rule label { display: grid; gap: 0.3rem; }
+.message-masking-rule textarea { min-height: 5.5rem; resize: vertical; }
+
+@media (max-width: 800px) {
+  .message-masking-rule { grid-template-columns: minmax(0, 1fr); }
+}

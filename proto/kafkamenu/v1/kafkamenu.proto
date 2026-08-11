@@ -1,0 +1,556 @@
+syntax = "proto3";
+
+package kafkamenu.v1;
+
+option go_package = "github.com/RootShell-coder/kafka-menu/proto/kafkamenu/v1;kafkamenuv1";
+
+service AccessService {
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
+  rpc GetRole(GetAccessRoleRequest) returns (AccessRole);
+  rpc UpsertRole(UpsertRoleRequest) returns (AccessRole);
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse);
+  rpc ListGroups(ListAccessGroupsRequest) returns (ListAccessGroupsResponse);
+  rpc GetGroup(GetAccessGroupRequest) returns (AccessGroup);
+  rpc UpsertGroup(UpsertAccessGroupRequest) returns (AccessGroup);
+  rpc DeleteGroup(DeleteAccessGroupRequest) returns (DeleteAccessGroupResponse);
+  rpc ListUsers(ListAccessUsersRequest) returns (ListAccessUsersResponse);
+  rpc GetUser(GetAccessUserRequest) returns (AccessUser);
+  rpc ReplaceUserGroups(ReplaceUserGroupsRequest) returns (ReplaceUserGroupsResponse);
+  rpc PreviewEffectiveAccess(PreviewEffectiveAccessRequest) returns (PreviewEffectiveAccessResponse);
+  rpc SimulateAccess(SimulateAccessRequest) returns (SimulateAccessResponse);
+  rpc DiffRole(DiffAccessRoleRequest) returns (AccessDefinitionDiff);
+  rpc DiffGroup(DiffAccessGroupRequest) returns (AccessDefinitionDiff);
+}
+
+message AccessPermission { string resource = 1; string action = 2; }
+message AccessRole { string id = 1; string name = 2; string description = 3; string kind = 4; bool readonly = 5; repeated AccessPermission permissions = 6; int32 definition_version = 7; string archived_at = 8; }
+message AccessRoleBinding { string role_id = 1; repeated string cluster_patterns = 2; repeated string resource_patterns = 3; }
+message AccessGroup { string id = 1; string name = 2; string description = 3; string kind = 4; bool readonly = 5; bool local_only = 6; repeated AccessRoleBinding role_bindings = 7; int32 definition_version = 8; }
+message AccessUser { string principal_source = 1; string principal_id = 2; string username = 3; repeated string group_ids = 4; string created_at = 5; string last_seen_at = 6; string email = 7; }
+message ListRolesRequest { PageRequest page = 1; }
+message ListRolesResponse { repeated AccessRole roles = 1; PageResponse page = 2; }
+message GetAccessRoleRequest { string id = 1; repeated string field_mask = 2; int32 timeout_ms = 3; }
+message UpsertRoleRequest { AccessRole role = 1; }
+message DeleteRoleRequest { string id = 1; }
+message DeleteRoleResponse {}
+message ListAccessGroupsRequest { PageRequest page = 1; }
+message ListAccessGroupsResponse { repeated AccessGroup groups = 1; PageResponse page = 2; }
+message GetAccessGroupRequest { string id = 1; repeated string field_mask = 2; int32 timeout_ms = 3; }
+message UpsertAccessGroupRequest { AccessGroup group = 1; }
+message DeleteAccessGroupRequest { string id = 1; }
+message DeleteAccessGroupResponse {}
+message ListAccessUsersRequest { PageRequest page = 1; }
+message ListAccessUsersResponse { repeated AccessUser users = 1; PageResponse page = 2; }
+message GetAccessUserRequest { string principal_source = 1; string principal_id = 2; repeated string field_mask = 3; int32 timeout_ms = 4; }
+message ReplaceUserGroupsRequest { string principal_source = 1; string principal_id = 2; repeated string group_ids = 3; }
+message ReplaceUserGroupsResponse {}
+message PreviewEffectiveAccessRequest { string principal_source = 1; string principal_id = 2; string cluster_id = 3; string topic = 4; string consumer_group = 5; string schema_subject = 6; string ksqldb_object = 7; bool cluster_readonly = 8; }
+message EffectivePermission { string capability = 1; string resource = 2; string action = 3; bool granted = 4; bool allowed = 5; string code = 6; string reason = 7; }
+message PreviewEffectiveAccessResponse { repeated string group_ids = 1; repeated EffectivePermission permissions = 2; }
+message SimulateAccessRequest { string principal_source = 1; string principal_id = 2; string cluster_id = 3; string resource_name = 4; string capability = 5; bool cluster_readonly = 6; int32 timeout_ms = 7; }
+message SimulateAccessResponse { bool allowed = 1; bool granted = 2; string code = 3; string reason = 4; string capability = 5; string resource = 6; string action = 7; }
+message AccessPrincipalRef { string source = 1; string id = 2; }
+message AccessDefinitionDiff { repeated string added = 1; repeated string removed = 2; repeated AccessPrincipalRef affected_principals = 3; bool dangerous_expansion = 4; repeated string warnings = 5; }
+message DiffAccessRoleRequest { AccessRole role = 1; int32 timeout_ms = 2; }
+message DiffAccessGroupRequest { AccessGroup group = 1; int32 timeout_ms = 2; }
+
+service ClusterService {
+  rpc ListClusters(ListClustersRequest) returns (ListClustersResponse);
+  rpc GetCluster(GetClusterRequest) returns (Cluster);
+  rpc TestCluster(TestClusterRequest) returns (TestClusterResponse);
+  rpc SelectCluster(SelectClusterRequest) returns (Cluster);
+}
+
+service KerberosMaterialService {
+  rpc ListKerberosMaterials(ListKerberosMaterialsRequest) returns (ListKerberosMaterialsResponse);
+  rpc AddKerberosMaterial(AddKerberosMaterialRequest) returns (KerberosMaterial);
+  rpc ReplaceKerberosMaterial(ReplaceKerberosMaterialRequest) returns (KerberosMaterial);
+  rpc DeleteKerberosMaterial(DeleteKerberosMaterialRequest) returns (DeleteKerberosMaterialResponse);
+}
+
+message KerberosMaterial {
+  string id = 1;
+  string kind = 2;
+  int32 reference_count = 3;
+  string created_at = 4;
+  string updated_at = 5;
+}
+message ListKerberosMaterialsRequest { PageRequest page = 1; }
+message ListKerberosMaterialsResponse { repeated KerberosMaterial materials = 1; PageResponse page = 2; }
+message AddKerberosMaterialRequest { string id = 1; string kind = 2; bytes material = 3; }
+message ReplaceKerberosMaterialRequest { string id = 1; bytes material = 2; }
+message DeleteKerberosMaterialRequest { string id = 1; }
+message DeleteKerberosMaterialResponse {}
+
+service MetadataService {
+  rpc GetOverview(GetOverviewRequest) returns (Overview);
+  rpc ListTopics(ListTopicsRequest) returns (ListTopicsResponse);
+  rpc WatchMetadata(WatchMetadataRequest) returns (stream MetadataSnapshot);
+  rpc GetClusterFeatures(GetClusterFeaturesRequest) returns (ClusterFeatureSnapshot);
+  rpc GetClusterFeatureLevels(GetClusterFeaturesRequest) returns (ClusterFeatureLevels);
+  rpc ListBrokerStorage(ListBrokerStorageRequest) returns (ListBrokerStorageResponse);
+  rpc ListBrokerConfigs(ListBrokerConfigsRequest) returns (ListBrokerConfigsResponse);
+  rpc GetConsumerGroup(GetConsumerGroupRequest) returns (ConsumerGroupDetail);
+  rpc ListConsumerGroups(ListConsumerGroupsRequest) returns (ListConsumerGroupsResponse);
+  rpc ListConsumerGroupOffsets(ListConsumerGroupOffsetsRequest) returns (ListConsumerGroupOffsetsResponse);
+}
+
+message GetConsumerGroupRequest { ClusterRef cluster = 1; string group_id = 2; }
+message ListConsumerGroupsRequest { ClusterRef cluster = 1; PageRequest page = 2; }
+message ListConsumerGroupsResponse { repeated ConsumerGroupSummary groups = 1; PageResponse page = 2; string lag_error = 3; }
+message ConsumerGroupSummary {
+  string group_id = 1; string state = 2; string protocol_type = 3;
+  string protocol = 4; int32 members = 5;
+  bool lag_available = 6; int32 offset_count = 7; int64 total_lag = 8;
+}
+message ListConsumerGroupOffsetsRequest { ClusterRef cluster = 1; string group_id = 2; PageRequest page = 3; }
+message ListConsumerGroupOffsetsResponse { repeated ConsumerGroupOffset offsets = 1; PageResponse page = 2; }
+message ConsumerGroupOffset { string group_id = 1; string topic = 2; int32 partition = 3; int64 current = 4; int64 log_end = 5; int64 lag = 6; string metadata = 7; string error_message = 8; }
+message ConsumerGroupDetail {
+  string group_id = 1; string state = 2; string protocol_type = 3; string protocol = 4;
+  int32 member_count = 5; int32 coordinator_id = 6; string coordinator_address = 7;
+  repeated ConsumerGroupMember members = 8; bool members_truncated = 9;
+}
+message ConsumerGroupMember {
+  string member_id = 1; string group_instance_id = 2; string client_id = 3; string client_host = 4;
+  repeated ConsumerGroupAssignment assignments = 5;
+}
+message ConsumerGroupAssignment { string topic = 1; repeated int32 partitions = 2; }
+
+message ListBrokerConfigsRequest { ClusterRef cluster = 1; PageRequest page = 2; repeated int32 broker_ids = 3; }
+message ListBrokerConfigsResponse { repeated BrokerConfig configs = 1; PageResponse page = 2; }
+message BrokerConfig {
+  int32 broker_id = 1; string name = 2; string value = 3; string source = 4;
+  bool readonly = 5; bool default = 6; bool sensitive = 7; int32 type = 8;
+  string documentation = 9; repeated BrokerConfigSynonym synonyms = 10;
+}
+message BrokerConfigSynonym { string name = 1; string value = 2; string source = 3; }
+
+message ListBrokerStorageRequest {
+  ClusterRef cluster = 1;
+  PageRequest page = 2;
+  repeated int32 broker_ids = 3;
+}
+
+message ListBrokerStorageResponse {
+  repeated BrokerStorageReplica replicas = 1;
+  PageResponse page = 2;
+}
+
+message BrokerStorageReplica {
+  int32 broker_id = 1;
+  string path = 2;
+  string topic = 3;
+  int32 partition = 4;
+  int64 size_bytes = 5;
+  int64 offset_lag = 6;
+  bool temporary = 7;
+  int64 total_bytes = 8;
+  int64 usable_bytes = 9;
+}
+
+message GetClusterFeaturesRequest { ClusterRef cluster = 1; }
+
+message ClusterFeatureSnapshot {
+  int32 broker_count = 1;
+  repeated ClusterFeature features = 2;
+  repeated KafkaAPIVersion api_versions = 3;
+}
+
+message ClusterFeature {
+  string name = 1;
+  bool supported = 2;
+  int32 api_key = 3;
+  string api_name = 4;
+  int32 minimum_api_version = 5;
+  int32 supported_brokers = 6;
+  int32 total_brokers = 7;
+  string reason = 8;
+  string minimum_kafka_version = 9;
+  string configured_kafka_version = 10;
+}
+
+message ClusterFeatureLevels { int64 epoch = 1; repeated ClusterFeatureLevel features = 2; }
+message ClusterFeatureLevel {
+  string name = 1; int32 supported_min = 2; int32 supported_max = 3;
+  int32 finalized_min = 4; int32 finalized_max = 5; bool finalized = 6; int32 broker_count = 7;
+}
+
+message KafkaAPIVersion {
+  int32 broker_id = 1;
+  int32 api_key = 2;
+  string api_name = 3;
+  int32 min_version = 4;
+  int32 max_version = 5;
+}
+
+service AuditService {
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse);
+}
+
+service BrokerService {
+  rpc PreviewAlterBrokerConfigs(PreviewAlterBrokerConfigsRequest) returns (OperationResult);
+  rpc ApplyAlterBrokerConfigs(ApplyAlterBrokerConfigsRequest) returns (DurableOperation);
+}
+
+service MessageService {
+  rpc ProduceMessage(ProduceMessageRequest) returns (DurableOperation);
+  rpc ProduceMessageBatch(ProduceMessageBatchRequest) returns (DurableOperation);
+  rpc PreviewDeleteRecords(PreviewDeleteRecordsRequest) returns (DeleteRecordsResponse);
+  rpc ApplyDeleteRecords(ApplyDeleteRecordsRequest) returns (DurableOperation);
+}
+
+service TopicService {
+  rpc PreviewCreateTopic(PreviewCreateTopicRequest) returns (OperationResult);
+  rpc ApplyCreateTopic(ApplyCreateTopicRequest) returns (DurableOperation);
+  rpc DeleteTopic(DeleteTopicRequest) returns (DurableOperation);
+  rpc PreviewCreatePartitions(PreviewCreatePartitionsRequest) returns (OperationResult);
+  rpc ApplyCreatePartitions(ApplyCreatePartitionsRequest) returns (DurableOperation);
+  rpc PreviewAlterTopicConfigs(PreviewAlterTopicConfigsRequest) returns (OperationResult);
+  rpc ApplyAlterTopicConfigs(ApplyAlterTopicConfigsRequest) returns (DurableOperation);
+}
+
+service ACLService {
+  rpc ListACLs(ListACLsRequest) returns (ListACLsResponse);
+  rpc ApplyCreateACLs(ApplyCreateACLsRequest) returns (DurableOperation);
+  rpc PreviewDeleteACL(PreviewDeleteACLRequest) returns (DeleteACLResponse);
+  rpc ApplyDeleteACL(ApplyDeleteACLRequest) returns (DurableOperation);
+}
+
+service QuotaService {
+  rpc ListClientQuotas(ListClientQuotasRequest) returns (ListClientQuotasResponse);
+  rpc PreviewAlterClientQuota(PreviewAlterClientQuotaRequest) returns (OperationResult);
+  rpc ApplyAlterClientQuota(ApplyAlterClientQuotaRequest) returns (DurableOperation);
+}
+
+service SCRAMService {
+  rpc ListSCRAMCredentials(ListSCRAMCredentialsRequest) returns (ListSCRAMCredentialsResponse);
+  rpc UpsertSCRAMCredential(UpsertSCRAMCredentialRequest) returns (DurableOperation);
+  rpc DeleteSCRAMCredential(DeleteSCRAMCredentialRequest) returns (DurableOperation);
+}
+
+service ReassignmentService {
+  rpc ListReassignments(ListReassignmentsRequest) returns (ListReassignmentsResponse);
+  rpc PreviewReassignment(PreviewReassignmentRequest) returns (ReassignmentPlan);
+  rpc StartReassignment(StartReassignmentRequest) returns (DurableOperation);
+  rpc CancelReassignment(CancelReassignmentRequest) returns (DurableOperation);
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+  rpc WatchOperations(WatchOperationsRequest) returns (stream OperationProgress);
+  rpc ElectPreferredLeaders(ElectPreferredLeadersRequest) returns (DurableOperation);
+  rpc ElectUncleanLeaders(ElectUncleanLeadersRequest) returns (DurableOperation);
+}
+
+service ClusterFeatureService {
+  rpc PreviewUpdateFeatures(PreviewUpdateFeaturesRequest) returns (ClusterFeatureUpdatePlan);
+  rpc ApplyUpdateFeatures(ApplyUpdateFeaturesRequest) returns (DurableOperation);
+}
+service ConsumerGroupService {
+  rpc PreviewOffsetReset(PreviewConsumerOffsetResetRequest) returns (ConsumerOffsetResetPlan);
+  rpc ApplyOffsetReset(ApplyConsumerOffsetResetRequest) returns (DurableOperation);
+  rpc DeleteOffset(DeleteConsumerOffsetRequest) returns (DurableOperation);
+  rpc DeleteGroup(DeleteConsumerGroupRequest) returns (DurableOperation);
+  rpc RemoveStaticMembers(RemoveConsumerMembersRequest) returns (DurableOperation);
+}
+message PreviewConsumerOffsetResetRequest { ClusterRef cluster=1; string group_id=2; string topic=3; repeated int32 partitions=4; string mode=5; int64 offset=6; string timestamp=7; }
+message ConsumerOffsetReset { string topic=1; int32 partition=2; int64 current=3; int64 log_end=4; int64 new_offset=5; string timestamp=6; }
+message ConsumerOffsetResetPlan { string group_id=1; string mode=2; repeated ConsumerOffsetReset offsets=3; string preview_token=4; string expires_at=5; string confirmation=6; }
+message ApplyConsumerOffsetResetRequest { ClusterRef cluster=1; string group_id=2; string preview_token=3; string confirmation=4; string idempotency_key=5; }
+message DeleteConsumerOffsetRequest { ClusterRef cluster=1; string group_id=2; string topic=3; int32 partition=4; string confirmation=5; string idempotency_key=6; }
+message DeleteConsumerGroupRequest { ClusterRef cluster=1; string group_id=2; string confirmation=3; string idempotency_key=4; }
+message RemoveConsumerMembersRequest { ClusterRef cluster=1; string group_id=2; repeated string group_instance_ids=3; string confirmation=4; string idempotency_key=5; }
+message ClusterFeatureUpdate { string name = 1; int32 target_level = 2; bool allow_downgrade = 3; }
+message ClusterFeaturePlannedUpdate { string name = 1; int32 supported_min = 2; int32 supported_max = 3; int32 current_finalized = 4; int32 target_level = 5; bool allow_downgrade = 6; }
+message PreviewUpdateFeaturesRequest { ClusterRef cluster = 1; repeated ClusterFeatureUpdate updates = 2; }
+message ClusterFeatureUpdatePlan { int64 epoch = 1; repeated ClusterFeaturePlannedUpdate updates = 2; string preview_token = 3; string expires_at = 4; string confirmation = 5; }
+message ApplyUpdateFeaturesRequest { ClusterRef cluster = 1; string preview_token = 2; string confirmation = 3; string idempotency_key = 4; }
+
+message ReassignmentChange { int32 partition = 1; repeated int32 target_replicas = 2; }
+message ListReassignmentsRequest { ClusterRef cluster = 1; PageRequest page = 2; }
+message ListReassignmentsResponse { repeated PartitionReassignment reassignments = 1; PageResponse page = 2; }
+message PartitionReassignment {
+  string topic = 1; int32 partition = 2; repeated int32 replicas = 3; repeated int32 adding_replicas = 4; repeated int32 removing_replicas = 5;
+  bool progress_available = 6; int32 progress_percent = 7; int64 copied_bytes = 8; int64 estimated_bytes = 9; string progress_updated_at = 10;
+}
+message ReassignmentPlanChange {
+  int32 partition = 1; repeated int32 current_replicas = 2; repeated int32 target_replicas = 3;
+  repeated int32 adding_replicas = 4; repeated int32 removing_replicas = 5;
+}
+message PreviewReassignmentRequest { ClusterRef cluster = 1; string topic = 2; repeated ReassignmentChange changes = 3; }
+message ReassignmentPlan {
+  string topic = 1; repeated ReassignmentPlanChange changes = 2; string preview_token = 3; string expires_at = 4;
+}
+message StartReassignmentRequest { ClusterRef cluster = 1; string preview_token = 2; string confirm_topic = 3; string idempotency_key = 4; }
+message CancelReassignmentRequest { ClusterRef cluster = 1; string topic = 2; repeated int32 partitions = 3; string confirmation = 4; string idempotency_key = 5; }
+message ElectPreferredLeadersRequest { ClusterRef cluster = 1; string topic = 2; repeated int32 partitions = 3; string confirmation = 4; string idempotency_key = 5; }
+message ElectUncleanLeadersRequest { ClusterRef cluster = 1; string topic = 2; repeated int32 partitions = 3; string confirmation = 4; string idempotency_key = 5; }
+message DurableOperation {
+  string id = 1; string operation = 2; string status = 3; string cluster_id = 4; string cluster_name = 5;
+  string principal_source = 6; string principal_id = 7; string target_json = 8; string result_json = 9;
+  string error_message = 10; string created_at = 11; string updated_at = 12; bool created = 13;
+}
+message ListOperationsRequest { ClusterRef cluster = 1; PageRequest page = 2; }
+message ListOperationsResponse { repeated DurableOperation operations = 1; PageResponse page = 2; }
+message WatchOperationsRequest { ClusterRef cluster = 1; string after_updated_at = 2; }
+message OperationProgress { repeated DurableOperation operations = 1; string server_time = 2; }
+
+message UpsertSCRAMCredentialRequest {
+  ClusterRef cluster = 1; string user = 2; string mechanism = 3; int32 iterations = 4; bytes password = 5; string idempotency_key = 6;
+}
+message DeleteSCRAMCredentialRequest { ClusterRef cluster = 1; string user = 2; string mechanism = 3; string confirmation = 4; string idempotency_key = 5; }
+
+message ClientQuotaEntityComponent { string type = 1; string match = 2; string name = 3; }
+message PreviewAlterClientQuotaRequest {
+  ClusterRef cluster = 1; repeated ClientQuotaEntityComponent entity = 2;
+  string config_key = 3; double value = 4; bool remove = 5;
+}
+message ApplyAlterClientQuotaRequest {
+  ClusterRef cluster = 1; repeated ClientQuotaEntityComponent entity = 2;
+  string config_key = 3; double value = 4; bool remove = 5; string idempotency_key = 6;
+}
+
+message ACLBinding {
+  string resource_type = 1; string resource_name = 2; string pattern_type = 3;
+  string principal = 4; string host = 5; string operation = 6; string permission_type = 7;
+}
+message ListACLsRequest { ClusterRef cluster = 1; PageRequest page = 2; }
+message ListACLsResponse { repeated ACLBinding acls = 1; PageResponse page = 2; }
+message ClientQuota { string entity = 1; repeated ClientQuotaEntityComponent components = 2; string config_key = 3; double value = 4; }
+message ListClientQuotasRequest { ClusterRef cluster = 1; PageRequest page = 2; }
+message ListClientQuotasResponse { repeated ClientQuota quotas = 1; PageResponse page = 2; }
+message SCRAMCredential { string user = 1; string mechanism = 2; int32 iterations = 3; string error_message = 4; }
+message ListSCRAMCredentialsRequest { ClusterRef cluster = 1; PageRequest page = 2; }
+message ListSCRAMCredentialsResponse { repeated SCRAMCredential credentials = 1; PageResponse page = 2; }
+message ApplyCreateACLsRequest { ClusterRef cluster = 1; repeated ACLBinding bindings = 2; string idempotency_key = 3; }
+message PreviewDeleteACLRequest { ClusterRef cluster = 1; ACLBinding binding = 2; }
+message ApplyDeleteACLRequest { ClusterRef cluster = 1; string preview_token = 2; string confirmation = 3; string idempotency_key = 4; }
+message DeleteACLResponse {
+  OperationResult result = 1; repeated ACLBinding matches = 2; int32 deleted = 3;
+  string preview_token = 4; string expires_at = 5;
+}
+
+message PreviewCreateTopicRequest {
+  ClusterRef cluster = 1; string name = 2; int32 partitions = 3; int32 replication_factor = 4;
+  map<string, string> configs = 5;
+}
+message ApplyCreateTopicRequest {
+  ClusterRef cluster = 1; string name = 2; int32 partitions = 3; int32 replication_factor = 4;
+  map<string, string> configs = 5; string idempotency_key = 6;
+}
+message DeleteTopicRequest { ClusterRef cluster = 1; string name = 2; string confirmation = 3; string idempotency_key = 4; }
+message PreviewCreatePartitionsRequest { ClusterRef cluster = 1; string name = 2; int32 total_partitions = 3; }
+message ApplyCreatePartitionsRequest { ClusterRef cluster = 1; string name = 2; int32 total_partitions = 3; string idempotency_key = 4; }
+message PreviewAlterTopicConfigsRequest {
+  ClusterRef cluster = 1; string name = 2; map<string, string> set = 3;
+  repeated string delete = 4;
+}
+message ApplyAlterTopicConfigsRequest {
+  ClusterRef cluster = 1; string name = 2; map<string, string> set = 3;
+  repeated string delete = 4; string idempotency_key = 5;
+}
+
+message MessageHeader { string key = 1; bytes value = 2; }
+message ProduceMessageInput {
+  string topic = 1; bytes key = 2; bytes value = 3; repeated MessageHeader headers = 4;
+  optional int32 partition = 5; string timestamp = 6;
+}
+message ProduceMessageRequest { ClusterRef cluster = 1; ProduceMessageInput message = 2; string idempotency_key = 3; }
+message ProduceMessageBatchRequest { ClusterRef cluster = 1; repeated ProduceMessageInput messages = 2; string idempotency_key = 3; }
+message DeleteRecordsPartition { int32 partition = 1; int64 before_offset = 2; }
+message DeleteRecordsBoundary {
+  int32 partition = 1; int64 current_oldest = 2; int64 log_end = 3; int64 before_offset = 4;
+}
+message PreviewDeleteRecordsRequest { ClusterRef cluster = 1; string topic = 2; repeated DeleteRecordsPartition partitions = 3; }
+message ApplyDeleteRecordsRequest { ClusterRef cluster = 1; string preview_token = 2; string confirm_topic = 3; string idempotency_key = 4; }
+message DeleteRecordsResponse {
+  OperationResult result = 1; string topic = 2; repeated DeleteRecordsBoundary partitions = 3;
+  string preview_token = 4; string expires_at = 5;
+}
+
+message PreviewAlterBrokerConfigsRequest {
+  ClusterRef cluster = 1;
+  repeated int32 broker_ids = 2;
+  map<string, string> set = 3;
+  repeated string delete = 4;
+}
+message ApplyAlterBrokerConfigsRequest {
+  ClusterRef cluster = 1;
+  repeated int32 broker_ids = 2;
+  map<string, string> set = 3;
+  repeated string delete = 4;
+  string idempotency_key = 5;
+}
+
+message OperationResult { string operation = 1; string status = 2; repeated OperationTargetResult targets = 3; }
+message OperationTargetResult {
+  string type = 1; string name = 2; string topic = 3; optional int32 partition = 4;
+  string status = 5; OperationError error = 6;
+}
+message OperationError { string code = 1; string message = 2; bool retriable = 3; bool outcome_unknown = 4; }
+
+message PageRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  string filter = 3;
+  string sort = 4;
+  repeated string field_mask = 5;
+  int32 timeout_ms = 6;
+}
+
+message PageResponse {
+  string next_page_token = 1;
+  int64 total_size = 2;
+}
+
+message ClusterRef {
+  string id = 1;
+}
+
+message Cluster {
+  string id = 1;
+  string name = 2;
+  string bootstrap_servers = 3;
+  bool readonly = 4;
+  bool enabled = 5;
+  string schema_registry_url = 6;
+  string ksqldb_url = 7;
+  string kafka_version = 8;
+  bool tls_enabled = 9;
+  string tls_server_name = 10;
+  string tls_min_version = 11;
+  string sasl_mechanism = 12;
+  string client_id = 13;
+  string rack_id = 14;
+  int64 metadata_refresh_ms = 15;
+  int32 metadata_retry_max = 16;
+  int64 metadata_backoff_ms = 17;
+  int64 dial_timeout_ms = 18;
+  int64 read_timeout_ms = 19;
+  int64 write_timeout_ms = 20;
+  string produce_required_acks = 21;
+  string produce_idempotence = 22;
+  int32 produce_retry_max = 23;
+  int64 produce_retry_backoff_ms = 24;
+  string produce_compression = 25;
+  string produce_partitioner = 26;
+  int32 produce_max_record_bytes = 27;
+  int32 produce_max_request_bytes = 28;
+  bool kafka_compatibility_known = 29;
+  bool kafka_compatible = 30;
+  string kafka_compatibility_error = 31;
+  bool kafka_mixed_version = 32;
+  int32 kafka_observed_broker_count = 33;
+  google.protobuf.Timestamp kafka_capability_probed_at = 34;
+  bool kafka_capability_stale = 35;
+  string kafka_capability_source = 36;
+}
+
+message ListClustersRequest {
+  PageRequest page = 1;
+}
+
+message ListClustersResponse {
+  repeated Cluster clusters = 1;
+  PageResponse page = 2;
+  repeated string supported_kafka_versions = 3;
+}
+
+message GetClusterRequest {
+  ClusterRef cluster = 1;
+}
+
+message TestClusterRequest {
+  ClusterRef cluster = 1;
+}
+
+message SelectClusterRequest {
+  ClusterRef cluster = 1;
+}
+
+message TestClusterResponse {
+  bool success = 1;
+  string error = 2;
+  Overview overview = 3;
+}
+
+message GetOverviewRequest {
+  ClusterRef cluster = 1;
+}
+
+message Overview {
+  string cluster_name = 1;
+  int32 controller_id = 2;
+  int32 broker_count = 3;
+  int32 topic_count = 4;
+  int32 partition_count = 5;
+  int32 consumer_group_count = 6;
+  bool readonly = 7;
+}
+
+message ListTopicsRequest {
+  ClusterRef cluster = 1;
+  PageRequest page = 2;
+}
+
+message ListTopicsResponse {
+  repeated Topic topics = 1;
+  PageResponse page = 2;
+  string snapshot_version = 3;
+}
+
+message Topic {
+  string name = 1;
+  int32 partitions = 2;
+  int32 replication_factor = 3;
+  bool internal = 4;
+  string cleanup_policy = 5;
+  string retention = 6;
+}
+
+message WatchMetadataRequest {
+  ClusterRef cluster = 1;
+  repeated string resources = 2;
+  string after_snapshot_version = 3;
+}
+
+message MetadataSnapshot {
+  string snapshot_version = 1;
+  repeated string changed_resources = 2;
+  Overview overview = 3;
+  repeated Topic topics = 4;
+}
+
+message ListAuditEventsRequest {
+  PageRequest page = 1;
+  string cluster_id = 2;
+  string operation = 3;
+  string principal = 4;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  PageResponse page = 2;
+}
+
+message AuditEvent {
+  int64 id = 1;
+  string timestamp = 2;
+  string principal = 3;
+  string cluster_id = 4;
+  string cluster_name = 5;
+  string operation = 6;
+  string target_type = 7;
+  string target_name = 8;
+  bool success = 9;
+  string error_message = 10;
+  string principal_source = 11;
+  string principal_id = 12;
+  string principal_username = 13;
+  string principal_email = 14;
+  string session_id = 15;
+  string request_id = 16;
+  string remote_address = 17;
+  string effective_group_id = 18;
+  string capability = 19;
+  string decision_code = 20;
+  string decision_reason = 21;
+}

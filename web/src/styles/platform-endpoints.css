@@ -1,0 +1,161 @@
+.platform-endpoint-dialog {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: 1120px;
+}
+
+.platform-endpoint-manager {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  max-height: calc(100dvh - 34px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+}
+
+.platform-endpoint-manager > header,
+.platform-endpoint-toolbar,
+.platform-endpoint-manager footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.platform-endpoint-manager > header {
+  position: sticky;
+  top: -18px;
+  z-index: 3;
+  width: calc(100% + 36px);
+  margin: -18px -18px 4px;
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.platform-endpoint-manager header h2,
+.platform-endpoint-manager header p,
+.platform-endpoint-manager h3 {
+  margin: 0;
+}
+
+.platform-endpoint-manager header p,
+.platform-endpoint-manager .field-hint {
+  color: var(--muted);
+}
+
+.platform-endpoint-toolbar {
+  justify-content: flex-start;
+}
+
+.platform-endpoint-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.platform-endpoint-manager .table-frame {
+  max-height: min(38vh, 390px);
+  overflow: auto;
+}
+
+.platform-endpoint-manager table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.platform-endpoint-manager th,
+.platform-endpoint-manager td {
+  padding: 9px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.platform-endpoint-manager th:last-child,
+.platform-endpoint-manager td:last-child {
+  position: sticky;
+  right: 0;
+  min-width: 210px;
+  background: var(--surface);
+  box-shadow: -8px 0 10px rgb(0 0 0 / 0.22);
+}
+
+.platform-endpoint-manager th:last-child {
+  z-index: 2;
+  background: var(--surface-raised);
+}
+
+.platform-endpoint-manager .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.platform-endpoint-manager .row-actions button {
+  flex: 0 0 auto;
+}
+
+.platform-endpoint-manager form {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.platform-endpoint-manager form .form-grid {
+  margin: 12px 0;
+}
+
+.platform-endpoint-error {
+  min-height: 1.2em;
+  color: var(--danger);
+}
+
+.platform-endpoint-delete-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.platform-endpoint-delete-dialog form {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.platform-endpoint-delete-dialog h2,
+.platform-endpoint-delete-dialog p {
+  margin: 0;
+}
+
+.platform-endpoint-delete-dialog label {
+  display: grid;
+  gap: 7px;
+}
+
+.platform-endpoint-delete-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .platform-endpoint-manager {
+    padding: 12px;
+  }
+
+  .platform-endpoint-manager > header {
+    top: -12px;
+    width: calc(100% + 24px);
+    margin: -12px -12px 2px;
+    padding: 14px 12px;
+  }
+
+  .platform-endpoint-manager > header,
+  .platform-endpoint-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .platform-endpoint-manager .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

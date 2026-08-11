@@ -1,0 +1,3 @@
+ALTER TABLE clusters
+ADD COLUMN tls_server_name TEXT NOT NULL DEFAULT '',
+ADD COLUMN tls_min_version TEXT NOT NULL DEFAULT '';

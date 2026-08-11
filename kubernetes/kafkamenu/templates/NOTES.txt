@@ -1,0 +1,14 @@
+Kafka Menu was installed as {{ include "kafkamenu.fullname" . }}.
+
+This chart deploys only the production Kafka Menu application. PostgreSQL,
+Kafka, Keycloak, Schema Registry, ksqlDB and Kafka Connect must already exist.
+
+Application secret: {{ include "kafkamenu.applicationSecretName" . }}
+Root bootstrap secret: {{ include "kafkamenu.rootBootstrapSecretName" . }}
+
+{{- if .Values.ingress.enabled }}
+URL: https://{{ (index .Values.ingress.hosts 0).host }}
+{{- else }}
+Run the following command to access the service locally:
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "kafkamenu.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}

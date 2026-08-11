@@ -1,0 +1,94 @@
+.message-payload {
+  max-height: 360px;
+  margin: 0;
+  overflow: auto;
+  color: #d9e2e7;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-field-button {
+  width: 100%;
+  padding: 3px 5px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.message-field-button:hover,
+.message-field-button:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.message-expanded-row td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: #101719;
+}
+
+.message-expanded-heading {
+  display: block;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.message-expanded-heading:hover,
+.message-expanded-heading:focus-visible { color: var(--accent); text-decoration: underline; }
+
+.message-inline-payload {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.message-inline-payload dt { display: none; }
+
+.message-inline-payload dd {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.message-inline-payload .message-payload {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.json-key { color: #67d4e0; }
+.json-string { color: #86d39a; }
+.json-number { color: #e8bd70; }
+.json-boolean { color: #c7a5e8; }
+.json-null { color: #ee8d8d; }
+.json-detail { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.json-detail pre { box-sizing: border-box; max-width: 100%; max-height: 320px; margin: 4px 0 10px; padding: 10px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; background: #0b1012; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.json-tree {
+  width: 100%;
+  min-width: 0;
+  max-height: 360px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.json-tree ul { margin: 0; padding-left: 20px; list-style: none; }
+.json-tree li { min-width: 0; overflow-wrap: anywhere; }
+.payload-decode-error { margin-bottom: 6px; color: var(--danger); }
+.payload-hint { margin-top: 6px; }

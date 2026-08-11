@@ -1,0 +1,1 @@
+ALTER TABLE clusters ADD COLUMN IF NOT EXISTS schema_registry_url TEXT NOT NULL DEFAULT '';

@@ -1,0 +1,107 @@
+{
+  "realm": "kafkamenu",
+  "displayName": "Kafka Menu",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": false,
+  "rememberMe": true,
+  "verifyEmail": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxTemporaryLockouts": 0,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "clients": [
+    {
+      "clientId": "kafkamenu-web",
+      "name": "Kafka Menu Web",
+      "description": "Local Kafka Menu browser client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "${KAFKAMENU_PUBLIC_BASE_URL}",
+      "baseUrl": "${KAFKAMENU_PUBLIC_BASE_URL}/",
+      "adminUrl": "${KAFKAMENU_PUBLIC_BASE_URL}",
+      "redirectUris": [
+        "${KAFKAMENU_PUBLIC_BASE_URL}/*"
+      ],
+      "webOrigins": [
+        "${KAFKAMENU_PUBLIC_BASE_URL}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${KAFKAMENU_PUBLIC_BASE_URL}/*"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "basic",
+        "email"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "kafkamenu-alice",
+      "enabled": true,
+      "email": "kafkamenu-alice@example.invalid",
+      "emailVerified": true,
+      "firstName": "Kafka Menu",
+      "lastName": "Alice",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KAFKAMENU_ALICE_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "kafkamenu-bob",
+      "enabled": true,
+      "email": "kafkamenu-bob@example.invalid",
+      "emailVerified": true,
+      "firstName": "Kafka Menu",
+      "lastName": "Bob",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KAFKAMENU_BOB_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "kafkamenu-carol",
+      "enabled": true,
+      "email": "kafkamenu-carol@example.invalid",
+      "emailVerified": true,
+      "firstName": "Kafka Menu",
+      "lastName": "Carol",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KAFKAMENU_CAROL_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

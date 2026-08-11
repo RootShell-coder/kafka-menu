@@ -1,0 +1,29 @@
+.connect-plugin-install-dialog { width: min(760px, calc(100vw - 32px)); }
+.connect-plugin-install-preview { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 4px; background: #0d1215; }
+.connect-plugin-install-preview h3 { margin: 0; }
+.connect-plugin-install-preview .details-list { margin: 0; }
+.connect-plugin-install-preview > button { justify-self: end; }
+
+.connect-plugin-upload-progress {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: #0d1215;
+}
+
+.connect-plugin-upload-progress[hidden] {
+  display: none;
+}
+
+.connect-plugin-upload-progress progress {
+  width: 100%;
+}
+
+.connect-plugin-upload-progress span {
+  color: var(--muted);
+  white-space: nowrap;
+}
