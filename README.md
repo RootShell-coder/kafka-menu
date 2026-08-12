@@ -1,5 +1,8 @@
 # Kafka Menu
 
+[![Build development image and tests](https://github.com/RootShell-coder/kafka-menu/actions/workflows/container.yml/badge.svg)](https://github.com/RootShell-coder/kafka-menu/actions/workflows/container.yml)
+[![Build and publish production image](https://github.com/RootShell-coder/kafka-menu/actions/workflows/container.yml/badge.svg)](https://github.com/RootShell-coder/kafka-menu/actions/workflows/container.yml)
+
 Kafka Menu is a web interface for managing and monitoring Apache Kafka. It provides one place to inspect brokers, topics, messages and consumer groups, and to work with ACLs, Schema Registry, Kafka Connect and ksqlDB.
 
 The application consists of a Go server and an embedded browser interface. It stores configuration, access rules, audit history and long-running operations in PostgreSQL.
