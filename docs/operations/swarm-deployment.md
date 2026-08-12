@@ -1,4 +1,6 @@
-# Docker Swarm Deployment
+# Run the Local Docker Stack
+
+This is the quickest way to try Kafka Menu. The stack is intended for local development and evaluation, not production.
 
 The example Swarm stack runs Kafka Menu, PostgreSQL, Keycloak, three Kafka
 brokers, Schema Registry, ksqlDB and Kafka Connect on one overlay network.
@@ -104,15 +106,15 @@ The expected services are:
 
 ## Verify the Runtime
 
-| Service         | Endpoint                 |
-| --------------- | ------------------------ |
-| Kafka Menu      | `http://localhost:8080` |
-| Keycloak        | `http://localhost:18081` |
-| PostgreSQL      | `localhost:15432`        |
+| Service         | Endpoint                                             |
+| --------------- | ---------------------------------------------------- |
+| Kafka Menu      | `http://localhost:8080`                              |
+| Keycloak        | `http://localhost:18081`                             |
+| PostgreSQL      | `localhost:15432`                                    |
 | Kafka           | `localhost:9092`, `localhost:9094`, `localhost:9096` |
-| Schema Registry | `http://localhost:8081`  |
-| ksqlDB          | `http://localhost:8088`  |
-| Kafka Connect   | `http://localhost:8083`  |
+| Schema Registry | `http://localhost:8081`                              |
+| ksqlDB          | `http://localhost:8088`                              |
+| Kafka Connect   | `http://localhost:8083`                              |
 
 At minimum, verify:
 

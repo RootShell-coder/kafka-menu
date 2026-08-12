@@ -1,78 +1,94 @@
-# Development Guide
+# Development guide
 
-## Prerequisites
+This guide explains how to build and test Kafka Menu from source. For a first look at the running product, use the [local Docker stack](../operations/swarm-deployment.md).
 
-- Go version from `go.mod`;
+## What you need
+
+- Go 1.25 (the exact version is declared in `go.mod`);
 - Node.js compatible with `web/package-lock.json`;
-- Docker Swarm for the integrated stack;
-- PostgreSQL 18 test database for storage integration tests.
+- Docker Engine with Swarm enabled for the integration environment;
+- PostgreSQL 18 only when running storage integration tests.
 
-## Repository Layout
+## Repository layout
 
 ```text
-cmd/kafkamenu-server/   process wiring and middleware
-internal/               Core, services, storage and transports
-proto/kafkamenu/v1/     target typed API contract
-web/src/                TypeScript presentation
-web/assets/static/      generated Vite output embedded by Go
-docker/                 local example stack and image build files
-kubernetes/kafkamenu/   production application Helm chart
-docs/                   technical documentation and OpenAPI
+cmd/kafkamenu-server/   application entry point and HTTP middleware
+internal/               backend features, Kafka clients and storage
+proto/kafkamenu/v1/     typed API definitions
+web/src/                TypeScript browser interface
+web/assets/static/      generated browser files embedded in the Go binary
+docker/                 container builds and the local test stack
+kubernetes/kafkamenu/   production Helm chart
+docs/                   guides and API specifications
 ```
 
-Keep Go and WebUI files split by one logical responsibility. Core packages must
-remain independent from presentation. New Kafka writes require capability,
-readonly, confirmation/idempotency and audit coverage before WebUI exposure.
+## Run the backend tests
 
-## Fast Verification
+From the repository root:
+
+```sh
+go test ./...
+```
+
+On Windows, set a repository-local cache if the default Go cache is not writable:
 
 ```powershell
-$env:GOCACHE=(Resolve-Path .cache\go-build)
+$env:GOCACHE = (Resolve-Path .cache\go-build)
 go test ./...
+```
 
-Set-Location web
+## Build the web interface
+
+```sh
+cd web
 npm ci
 npm run build
 ```
 
-`npm ci` is needed only when dependencies are absent or the lockfile changed.
-The production build runs TypeScript checking before Vite output.
+`npm ci` installs the exact dependency versions from the lock file. The build checks TypeScript before Vite writes the production files.
 
-## Static And Race Checks
+## Run the complete application
 
-```powershell
-go vet ./...
-go test -race ./internal/identity ./internal/kafka ./internal/httpapi ./internal/operations
-go test ./internal/doctest
+The application needs PostgreSQL and is most useful with Kafka. Build and start the supplied stack instead of configuring every dependency by hand:
+
+```sh
+docker swarm init
+docker build -f docker/Dockerfile --target development -t kafkamenu:dev .
+docker build -f docker/Dockerfile.connect -t kafkamenu-connect:8.3.0 .
+docker stack deploy --resolve-image never -c docker/docker-service.yml kafkamenu
 ```
 
-The docs test parses OpenAPI as YAML, validates local references and unique
-operation IDs, then checks that every registered HTTP route family appears in
-the specification.
+Open <http://localhost:8080> after `docker stack services kafkamenu` shows one replica for every service.
 
-## PostgreSQL Integration
+## Additional checks
 
-Use only the dedicated `kafkamenu_test` database. Storage tests truncate their
-tables and must never point at the application database.
+Run these before submitting a substantial backend or contract change:
+
+```sh
+go vet ./...
+go test ./internal/doctest
+go test -race ./internal/identity ./internal/kafka ./internal/httpapi ./internal/operations
+```
+
+The documentation tests validate the OpenAPI file, operation IDs, documented route families and repository policies.
+
+## PostgreSQL integration tests
+
+Storage tests delete data from their target database. Always use the dedicated `kafkamenu_test` database created by the local stack—never an application or production database.
 
 ```powershell
-$env:POSTGRES_TEST_DATABASE_URL = "postgres://kafkamenu:kafkamenu@127.0.0.1:25432/kafkamenu_test?sslmode=disable"
+$env:POSTGRES_TEST_DATABASE_URL = "postgres://kafkamenu:kafkamenu@127.0.0.1:15432/kafkamenu_test?sslmode=disable"
 go test ./internal/storage -count=1
 ```
 
-## WebUI Verification
+## Before changing an API or Kafka operation
 
-Build or recreate the app after source changes with the
-[local Docker Swarm environment](../operations/swarm-deployment.md). Browser checks should
-cover desktop and 390x844 mobile sizes, console/network failures, modal overflow
-and durable operation completion. Never run mutation checks against a
-production cluster.
+Update all layers affected by the change:
 
-## Contract Change Checklist
+1. backend behavior and tests;
+2. HTTP handler/DTO or protobuf service;
+3. `docs/openapi.yaml` or `docs/api/grpc-api.md`;
+4. authorization capability and audit behavior;
+5. browser interface, if the feature is user-facing.
 
-1. Change Core and tests.
-2. Change HTTP DTO/handler or protobuf service.
-3. Update `docs/openapi.yaml` and `docs/api/grpc-api.md` as applicable.
-4. Update capability/security and audit documentation.
-5. Update the approved active plan in the same change set, when one exists.
-6. Run Go, docs, race and Vite checks.
+New Kafka write operations must enforce the application capability and the cluster's read-only setting. They also need input validation, confirmation or idempotency where appropriate, and an audit record.
