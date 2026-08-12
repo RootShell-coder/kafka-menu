@@ -18,7 +18,7 @@ env:
 
 jobs:
   trivy-scan:
-    name: Scan production image
+    name: Scan published images
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -31,12 +31,14 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
 
-      - name: Set production image reference
-        id: image
+      - name: Set image references
+        id: images
         shell: bash
         env:
           REPOSITORY: ${{ github.repository }}
-        run: echo "reference=${REGISTRY}/${REPOSITORY,,}:latest" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "application=${REGISTRY}/${REPOSITORY,,}:latest" >> "$GITHUB_OUTPUT"
+          echo "connect=${REGISTRY}/${REPOSITORY,,}-connect:latest" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
@@ -45,15 +47,35 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Pull production image
-        run: docker pull "${{ steps.image.outputs.reference }}"
-
-      - name: Run Trivy vulnerability scan
+      - name: Pull published images
         shell: bash
         run: |
-          docker run --rm "${TRIVY_IMAGE}" \
-            image "${{ steps.image.outputs.reference }}" \
-            --skip-db-update > "${TRIVY_SECURITY}"
+          docker pull "${{ steps.images.outputs.application }}"
+          docker pull "${{ steps.images.outputs.connect }}"
+
+      - name: Scan both images and create one report
+        shell: bash
+        env:
+          APPLICATION_IMAGE: ${{ steps.images.outputs.application }}
+          CONNECT_IMAGE: ${{ steps.images.outputs.connect }}
+        run: |
+          {
+            echo "Kafka Menu container security report"
+            echo
+            echo "============================================================"
+            echo "Application image: ${APPLICATION_IMAGE}"
+            echo "============================================================"
+            docker run --rm "${TRIVY_IMAGE}" \
+              image "${APPLICATION_IMAGE}" \
+              --skip-db-update
+            echo
+            echo "============================================================"
+            echo "Kafka Connect image: ${CONNECT_IMAGE}"
+            echo "============================================================"
+            docker run --rm "${TRIVY_IMAGE}" \
+              image "${CONNECT_IMAGE}" \
+              --skip-db-update
+          } > "${TRIVY_SECURITY}"
 
       - name: Commit SECURITY report
         shell: bash
