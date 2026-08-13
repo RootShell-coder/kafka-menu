@@ -4,7 +4,7 @@ This guide explains how to build and test Kafka Menu from source. For a first lo
 
 ## What you need
 
-- Go 1.25 (the exact version is declared in `go.mod`);
+- Go 1.25.0 (the exact version is declared in `go.mod`);
 - Node.js compatible with `web/package-lock.json`;
 - Docker Engine with Swarm enabled for the integration environment;
 - PostgreSQL 18 only when running storage integration tests.
@@ -47,9 +47,37 @@ npm run build
 
 `npm ci` installs the exact dependency versions from the lock file. The build checks TypeScript before Vite writes the production files.
 
+## Run the backend locally
+
+You can run the server from source for development without Docker. Set the minimal environment and run the binary or use `go run`:
+
+```sh
+# development defaults shown; see `docs/operations/configuration.md` for full options
+AUTH_MODE=development \
+	HTTP_ADDR=:8080 \
+	LOG_LEVEL=debug \
+	REQUEST_TIMEOUT=10s \
+	go run -ldflags "-X main.version=dev" ./cmd/kafkamenu-server
+```
+
+Or build and run the binary:
+
+```sh
+go build -o kafkamenu-server ./cmd/kafkamenu-server
+AUTH_MODE=development HTTP_ADDR=:8080 ./kafkamenu-server
+```
+
+The server exposes a lightweight `healthcheck` command that the Docker image uses. Run it locally to validate readiness without starting the HTTP listener:
+
+```sh
+./kafkamenu-server healthcheck
+# or when using `go run`:
+go run ./cmd/kafkamenu-server healthcheck
+```
+
 ## Run the complete application
 
-The application needs PostgreSQL and is most useful with Kafka. Build and start the supplied stack instead of configuring every dependency by hand:
+The application needs PostgreSQL and is most useful with Kafka. Build and start the supplied stack instead of configuring every dependency by hand. The `docker/Dockerfile` defines a `HEALTHCHECK` that invokes the server `healthcheck` command.
 
 ```sh
 docker swarm init
